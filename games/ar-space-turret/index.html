@@ -261,23 +261,30 @@
 
     .mini-ctrl-group {
       display: flex;
-      gap: 5px;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: nowrap;
+      gap: 4px;
+      width: 100%;
     }
     .mini-ctrl-btn {
-      height: 31px;
+      height: 28px;
       padding: 0 9px;
       border-radius: 999px;
-      border: 1px solid rgba(148, 163, 184, 0.32);
+      border: 1px solid rgba(148, 163, 184, 0.34);
       background: var(--glass-bg);
       color: #e2e8f0;
       font-family: inherit;
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
       cursor: pointer;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 3px;
     }
     .mini-ctrl-btn:active { transform: scale(0.93); }
@@ -418,7 +425,7 @@
     /* 레벨업 / 아이템 획득 도우미 말풍선 */
     #coachBubble {
       position: fixed;
-      top: 108px;
+      top: 158px;
       left: 50%;
       transform: translateX(-50%) translateY(-10px) scale(0.92);
       z-index: 16;
@@ -521,6 +528,73 @@
       transform: scale(0.91);
       box-shadow: 0 0 40px rgba(253, 224, 71, 0.85), inset 0 2px 8px rgba(0, 0, 0, 0.45);
     }
+
+    /* 광역기 (NOVA STORM) 게이지 & 발동 버튼 */
+    .fire-cluster {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #btnUlt {
+      pointer-events: auto;
+      position: relative;
+      overflow: hidden;
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      background: rgba(10, 20, 42, 0.86);
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      cursor: not-allowed;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    #ultFill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0%;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.52), rgba(168, 85, 247, 0.72));
+      transition: height 0.18s ease;
+      pointer-events: none;
+    }
+    #btnUlt > span { position: relative; z-index: 2; }
+    #btnUlt.ready {
+      cursor: pointer;
+      color: #fff;
+      border-color: #fde047;
+      background: radial-gradient(circle at 35% 30%, rgba(250, 204, 21, 0.92), rgba(168, 85, 247, 0.92));
+      box-shadow: 0 0 26px rgba(253, 224, 71, 0.92), 0 0 42px rgba(168, 85, 247, 0.65);
+      animation: ultReadyPulse 0.7s ease-in-out infinite alternate;
+    }
+    #btnUlt.ready #ultFill { height: 100% !important; opacity: 0.25; }
+    #btnUlt.ready:active { transform: scale(0.9); }
+    @keyframes ultReadyPulse {
+      from { transform: scale(0.98); }
+      to { transform: scale(1.07); }
+    }
+    #ultFlash {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.96) 0%, rgba(253, 224, 71, 0.72) 38%, rgba(56, 189, 248, 0.45) 75%, transparent 100%);
+      transition: opacity 0.48s ease-out;
+    }
+    #ultFlash.blast { opacity: 1; transition: opacity 0.05s ease-in; }
 
     /* ==========================================================================
        4. 플로팅 배너 & 3D 투영 데미지/점수 팝업
@@ -735,9 +809,14 @@
       color: #93c5fd;
       letter-spacing: 0.04em;
     }
-    .diff-row {
+    .grade-row {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .diff-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
     }
     .ammo-badge, .elem-badge {
@@ -1136,6 +1215,7 @@
     <div class="visor-corner vc-br"></div>
   </div>
   <div id="damageFlash"></div>
+  <div id="ultFlash"></div>
   <div id="edgeIndicators"></div>
   <div id="coreBeaconLayer"></div>
   <div id="popupLayer"></div>
@@ -1203,11 +1283,13 @@
           <div id="elemBadge" class="elem-badge hidden">🔥 화염 15s</div>
           <div id="stageGoalBadge" class="stage-goal-badge">덧셈 나라 · 0/5</div>
         </div>
+      </div>
+      <div class="hud-row">
         <div class="mini-ctrl-group">
-          <button id="btnFlee" class="mini-ctrl-btn" type="button" style="border-color:rgba(251,191,36,0.65); color:#fde68a;">🏃 도망</button>
-          <button id="btnGyro" class="mini-ctrl-btn" type="button">🧭 자이로</button>
-          <button id="btnRecenter" class="mini-ctrl-btn" type="button">🎯 정렬</button>
-          <button id="btnModeToggle" class="mini-ctrl-btn" type="button">🌌 우주</button>
+          <button id="btnFlee" class="mini-ctrl-btn" type="button" style="border-color:rgba(251,191,36,0.65); color:#fde68a;">🏃도망</button>
+          <button id="btnGyro" class="mini-ctrl-btn" type="button">🧭자이로</button>
+          <button id="btnRecenter" class="mini-ctrl-btn" type="button">🎯정렬</button>
+          <button id="btnModeToggle" class="mini-ctrl-btn" type="button">🌌테마</button>
           <button id="btnMute" class="mini-ctrl-btn" type="button">🔊</button>
         </div>
       </div>
@@ -1218,10 +1300,18 @@
       <div class="radar-shell" aria-label="360도 전술 레이더">
         <canvas id="radarCanvas" width="116" height="116"></canvas>
       </div>
-      <button id="btnFire" type="button">
-        <span style="font-size:1.35rem;">🔥</span>
-        <span>FIRE</span>
-      </button>
+      <div class="fire-cluster">
+        <button id="btnUlt" type="button" disabled>
+          <div id="ultFill"></div>
+          <span style="font-size:1.25rem;">💥</span>
+          <span id="ultLabel">광역기</span>
+          <span id="ultPct" style="font-size:0.64rem; color:#fde047;">0%</span>
+        </button>
+        <button id="btnFire" type="button">
+          <span style="font-size:1.35rem;">🔥</span>
+          <span>FIRE</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1235,15 +1325,24 @@
       </p>
 
       <div class="option-group">
-        <div class="option-label">학년 / 난이도 선택</div>
+        <div class="option-label">1. 학년 선택 (문제 수준)</div>
+        <div class="grade-row">
+          <button type="button" class="diff-btn grade-btn active" data-grade="3">초3</button>
+          <button type="button" class="diff-btn grade-btn" data-grade="4">초4</button>
+          <button type="button" class="diff-btn grade-btn" data-grade="5">초5</button>
+          <button type="button" class="diff-btn grade-btn" data-grade="6">초6</button>
+        </div>
+      </div>
+
+      <div class="option-group">
+        <div class="option-label">2. 게임 난이도 (적 속도 · 보스 · 총알 · 시간)</div>
         <div class="diff-row">
-          <button type="button" class="diff-btn active" data-diff="g3">초3</button>
-          <button type="button" class="diff-btn" data-diff="g4">초4</button>
-          <button type="button" class="diff-btn" data-diff="g5">초5</button>
-          <button type="button" class="diff-btn" data-diff="g6">초6</button>
+          <button type="button" class="diff-btn mode-btn active" data-diff="easy">쉬움</button>
+          <button type="button" class="diff-btn mode-btn" data-diff="normal">보통</button>
+          <button type="button" class="diff-btn mode-btn" data-diff="hard">어려움</button>
         </div>
         <div id="diffHint" style="font-size:0.7rem; color:#a7f3d0; font-weight:700;">
-          초3: 총알 무제한 · 제한시간 없음 · 오답 1회 재도전!
+          쉬움: 총알 무제한 · 제한시간 없음 · 오답 1회 재도전!
         </div>
       </div>
 
@@ -1627,12 +1726,15 @@
       const hintBadge = document.getElementById('hintBadge');
       const btnUseHint = document.getElementById('btnUseHint');
       const diffHint = document.getElementById('diffHint');
+      const btnUlt = document.getElementById('btnUlt');
+      const ultFill = document.getElementById('ultFill');
+      const ultPct = document.getElementById('ultPct');
+      const ultFlash = document.getElementById('ultFlash');
 
       const DIFFICULTY_CONFIG = {
-        g3: { grade: 3, label: '초3', hint: '초3: 총알 무제한 · 제한시간 없음 · 오답 1회 재도전!', hpMul: 0.85, spdMul: 0.88, dmgMul: 0.72, spawnMul: 1.18, quizSec: 0,    timeoutDmg: 0,  maxRetries: 1, maxAmmo: Infinity, ammoPack: 0 },
-        g4: { grade: 4, label: '초4', hint: '초4: 총알 60발 제한 · 제한시간 10초 · 보급 상자 필수!', hpMul: 1.12, spdMul: 1.00, dmgMul: 0.92, spawnMul: 0.98, quizSec: 10.0, timeoutDmg: 7,  maxRetries: 0, maxAmmo: 60,       ammoPack: 28 },
-        g5: { grade: 5, label: '초5', hint: '초5: 총알 48발 제한 · 제한시간 8초 · 빠른 템포!',     hpMul: 1.35, spdMul: 1.12, dmgMul: 1.12, spawnMul: 0.86, quizSec: 8.0,  timeoutDmg: 10, maxRetries: 0, maxAmmo: 48,       ammoPack: 24 },
-        g6: { grade: 6, label: '초6', hint: '초6: 총알 38발 제한 · 제한시간 6.5초 · 도전 모드!',   hpMul: 1.65, spdMul: 1.24, dmgMul: 1.32, spawnMul: 0.74, quizSec: 6.5,  timeoutDmg: 14, maxRetries: 0, maxAmmo: 38,       ammoPack: 20 }
+        easy:   { label: '쉬움',   hint: '쉬움: 총알 무제한 · 제한시간 없음 · 오답 1회 재도전!', hpMul: 0.82, spdMul: 0.86, dmgMul: 0.70, spawnMul: 1.22, quizSec: 0,   timeoutDmg: 0,  maxRetries: 1, maxAmmo: Infinity, ammoPack: 0 },
+        normal: { label: '보통',   hint: '보통: 총알 55발 제한 · 제한시간 9초 · 표준 적/보스!',  hpMul: 1.22, spdMul: 1.06, dmgMul: 1.02, spawnMul: 0.90, quizSec: 9.0, timeoutDmg: 9,  maxRetries: 0, maxAmmo: 55,       ammoPack: 26 },
+        hard:   { label: '어려움', hint: '어려움: 총알 40발 · 제한시간 6.5초 · 강력한 적/보스!', hpMul: 1.65, spdMul: 1.26, dmgMul: 1.36, spawnMul: 0.70, quizSec: 6.5, timeoutDmg: 14, maxRetries: 0, maxAmmo: 40,       ammoPack: 20 }
       };
 
       const ELEMENT_TYPES = {
@@ -1874,7 +1976,9 @@
 
       const state = {
         phase: 'START', // START | DIALOG | PLAYING | QUIZ | GAMEOVER | VICTORY
-        difficulty: 'g3',
+        grade: 3,
+        difficulty: 'easy',
+        ultCharge: 0,
         stageIdx: 0,
         stageOrder: [],
         orderPos: 0,
@@ -1978,6 +2082,8 @@
       const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
       keyLight.position.set(14, 22, 16);
       scene.add(keyLight);
+      const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.72);
+      scene.add(hemiLight);
       const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.95);
       rimLight.position.set(-18, -10, -14);
       scene.add(rimLight);
@@ -2188,6 +2294,10 @@
         rs.setProperty('--frame-glow', th.frameGlow || 'rgba(56,189,248,0.16)');
         rs.setProperty('--visor-tint', th.visorTint || 'rgba(2,8,18,0.54)');
         rs.setProperty('--glass-border', th.frameBorder || 'rgba(56,189,248,0.34)');
+        if (typeof hemiLight !== "undefined") {
+          hemiLight.color.setHex(th.fog || 0x7dd3fc);
+          hemiLight.groundColor.setHex(th.ground || th.bg || 0x0f172a);
+        }
         applyWeaponVisualTheme(th.weapon);
       }
 
@@ -2656,36 +2766,40 @@
         const group = new THREE.Group();
 
         if (itemType === 'ammo') {
-          // 초록 탄약 보급 상자: 빛나는 육면체 탄약 팩 + 2개의 에메랄드 링
-          const boxMat = new THREE.MeshStandardMaterial({
-            color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.72,
-            metalness: 0.65, roughness: 0.22
-          });
-          const ringMat = new THREE.MeshStandardMaterial({ color: 0xa7f3d0, metalness: 0.85, roughness: 0.2 });
-          const crystal = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.15), boxMat);
-          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 8, 24), ringMat);
-          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0x6ee7b7 }));
-          const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.04, 6, 18), ringMat);
+          // 매끄러운 SF 에메랄드 에너지 탄약 캡슐
+          const capMat = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.65, metalness: 0.75, roughness: 0.18 });
+          const metalMat = new THREE.MeshStandardMaterial({ color: 0xd1fae5, metalness: 0.9, roughness: 0.15 });
+          const crystal = new THREE.Group();
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.95, 24), capMat);
+          const topCap = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 14), metalMat); topCap.position.y = 0.48;
+          const botCap = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 14), metalMat); botCap.position.y = -0.48;
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 10, 24), metalMat); band.rotation.x = Math.PI / 2;
+          crystal.add(cyl, topCap, botCap, band);
+
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.05, 10, 32), metalMat);
+          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.04, 10, 32), new THREE.MeshBasicMaterial({ color: 0x6ee7b7 }));
+          const r3 = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.035, 8, 28), metalMat);
           r2.rotation.x = Math.PI / 2;
           r3.rotation.y = Math.PI / 2;
           const halo = makeGlowSprite(glowEmerald, 4.0);
-          halo.material.opacity = 0.75;
+          halo.material.opacity = 0.76;
           group.add(crystal, r1, r2, r3, halo);
           group.userData = { crystal, r1, r2, r3, halo };
           return group;
         }
 
         if (itemType === 'hint') {
-          // 힌트 아이템: 반짝이는 하늘/노랑 프리즘 + 별빛 링
-          const hintMat = new THREE.MeshStandardMaterial({
-            color: 0xfef08a, emissive: 0x38bdf8, emissiveIntensity: 0.8,
-            metalness: 0.78, roughness: 0.14
-          });
-          const ringMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
-          const crystal = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), hintMat);
-          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 8, 24), ringMat);
-          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-          const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.04, 6, 18), ringMat);
+          // 반짝이는 지혜의 전구/스타 오브
+          const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x38bdf8, emissiveIntensity: 0.72, metalness: 0.45, roughness: 0.12, transparent: true, opacity: 0.92 });
+          const innerMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+          const crystal = new THREE.Group();
+          const globe = new THREE.Mesh(new THREE.SphereGeometry(0.66, 24, 18), bulbMat);
+          const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.32, 0.07, 48, 8), innerMat);
+          crystal.add(globe, knot);
+
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.05, 10, 32), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.04, 10, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+          const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.035, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffffff }));
           r2.rotation.x = Math.PI / 2;
           r3.rotation.y = Math.PI / 2;
           const halo = makeGlowSprite(glowCyan, 4.2);
@@ -2698,15 +2812,11 @@
         if (itemType === 'elem' && elemKey && ELEMENT_TYPES[elemKey]) {
           const el = ELEMENT_TYPES[elemKey];
           const glowTexMap = { orange: glowOrange, cyan: glowCyan, red: glowRed, gold: glowGold, purple: glowPurple };
-          const coreMat = new THREE.MeshStandardMaterial({
-            color: el.color, emissive: el.color, emissiveIntensity: 0.75,
-            metalness: 0.8, roughness: 0.16
-          });
-          const ringMat = new THREE.MeshBasicMaterial({ color: el.color });
-          const crystal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.84, 0), coreMat);
-          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.065, 8, 24), ringMat);
-          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.46, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-          const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.68, 0.04, 8, 24), ringMat);
+          const coreMat = new THREE.MeshStandardMaterial({ color: el.color, emissive: el.color, emissiveIntensity: 0.75, metalness: 0.82, roughness: 0.14 });
+          const crystal = new THREE.Mesh(new THREE.TorusKnotGeometry(0.46, 0.14, 56, 10), coreMat);
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.055, 10, 32), new THREE.MeshBasicMaterial({ color: el.color }));
+          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.04, 10, 32), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.035, 8, 32), new THREE.MeshBasicMaterial({ color: el.color }));
           r2.rotation.x = Math.PI / 2;
           r3.rotation.y = Math.PI / 2;
           const halo = makeGlowSprite(glowTexMap[el.glow] || glowPurple, 4.3);
@@ -2716,21 +2826,24 @@
           return group;
         }
 
-        const goldMat = new THREE.MeshStandardMaterial({
-          color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.75,
-          metalness: 0.9, roughness: 0.14
-        });
-        const ringMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.92, roughness: 0.18 });
+        // 황금 퀴즈 코어: 매끄러운 다면 보석 + 내부 발광 코어 + 궤도 자이로 링
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.65, metalness: 0.92, roughness: 0.12 });
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.92, roughness: 0.16 });
+        const crystal = new THREE.Group();
+        const outerGem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.68, 2), goldMat);
+        const innerOrb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        const equator = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.06, 10, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        equator.rotation.x = Math.PI / 2;
+        crystal.add(outerGem, innerOrb, equator);
 
-        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), goldMat);
-        const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.065, 8, 28), ringMat);
-        const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.055, 8, 28), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-        const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.045, 8, 28), ringMat);
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.055, 10, 36), ringMat);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.045, 10, 36), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+        const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.038, 10, 36), ringMat);
         r2.rotation.x = Math.PI / 2;
         r3.rotation.y = Math.PI / 2;
 
         const halo = makeGlowSprite(glowGold, 4.4);
-        halo.material.opacity = 0.75;
+        halo.material.opacity = 0.78;
 
         group.add(crystal, r1, r2, r3, halo);
         group.userData = { crystal, r1, r2, r3, halo };
@@ -2852,27 +2965,39 @@
         return new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, -Math.cos(yaw) * Math.cos(pitch) * d);
       }
 
-      // 캔버스 텍스처 캐시 (숫자/알파벳/한글 캐릭터용)
+      // 원형 발광 엠블럼 텍스처 캐시 (숫자/알파벳/한글 마스코트용)
       const labelTexCache = {};
       function getLabelTexture(ch, bgHex, fgHex = "#ffffff", accentHex = "#fde047") {
-        const key = ch + "|" + bgHex;
+        const key = "round|" + ch + "|" + bgHex;
         if (labelTexCache[key]) return labelTexCache[key];
         const c = document.createElement("canvas");
         c.width = 256; c.height = 256;
         const ctx = c.getContext("2d");
-        ctx.fillStyle = bgHex;
+        const grad = ctx.createRadialGradient(104, 90, 18, 128, 128, 126);
+        grad.addColorStop(0, accentHex);
+        grad.addColorStop(0.32, bgHex);
+        grad.addColorStop(1, "#090f1f");
+        ctx.fillStyle = grad;
         ctx.fillRect(0, 0, 256, 256);
+
         ctx.strokeStyle = accentHex;
         ctx.lineWidth = 14;
-        ctx.strokeRect(12, 12, 232, 232);
-        // 귀여운 눈썹/반짝임
-        ctx.fillStyle = "rgba(255,255,255,0.16)";
-        ctx.fillRect(24, 24, 208, 42);
+        ctx.beginPath();
+        ctx.arc(128, 128, 114, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255,255,255,0.22)";
+        ctx.beginPath();
+        ctx.ellipse(128, 62, 74, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowColor = "rgba(0,0,0,0.65)";
+        ctx.shadowBlur = 12;
         ctx.fillStyle = fgHex;
-        ctx.font = "900 156px sans-serif";
+        ctx.font = "900 142px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(ch, 128, 138);
+        ctx.fillText(ch, 128, 136);
         const tex = new THREE.CanvasTexture(c);
         tex.encoding = THREE.sRGBEncoding;
         labelTexCache[key] = tex;
@@ -2884,9 +3009,10 @@
           return createSpacecraftModel(tier === "midboss" ? "cruiser" : tier, powerLv);
         }
         const root = new THREE.Group();
-        const animParts = { engines: [], strobes: [], spinners: [] };
+        const animParts = { engines: [], strobes: [], spinners: [], wingsL: [], wingsR: [], tentacles: [], props: [], pulseBody: null, animStyle: "hoverBob" };
         const isBoss = tier === "boss";
         const isMid = tier === "midboss";
+        const variant = isBoss ? 2 : (isMid ? 1 : Math.floor(Math.random() * 3));
         const scaleMul = isBoss ? 1.85 : (isMid ? 1.38 : (0.95 + Math.min(0.28, (powerLv - 1) * 0.08)));
 
         if (themeKey === "number" || themeKey === "alpha" || themeKey === "hangul") {
@@ -2902,92 +3028,250 @@
               : ["#0f766e","#b45309","#9333ea","#be123c"]);
           const ch = isBoss ? (themeKey === "number" ? "∑" : (themeKey === "alpha" ? "Ω" : "왕")) : chars[Math.floor(Math.random() * chars.length)];
           const bg = isBoss ? "#991b1b" : bgPal[Math.floor(Math.random() * bgPal.length)];
-          const tex = getLabelTexture(ch, bg, "#ffffff", isBoss ? "#fde047" : "#67e8f9");
-          const cubeMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.25, roughness: 0.35 });
-          const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 2.1), cubeMat);
-          root.add(body);
-          // 팔/날개 장식
-          const wingMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0xf43f5e : 0xfbbf24, metalness: 0.6, roughness: 0.3 });
-          [-1, 1].forEach(s => {
-            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.95, 0.45), wingMat);
-            arm.position.set(s * 1.4, -0.1, 0.1);
-            root.add(arm);
-          });
-          if (isBoss || isMid) {
-            const crown = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.12, 8, 20), new THREE.MeshBasicMaterial({ color: isBoss ? 0xfde047 : 0x38bdf8 }));
-            crown.position.y = 1.45;
-            crown.rotation.x = Math.PI / 2;
-            crown.userData.spinAxis = "y";
-            animParts.spinners.push(crown);
-            root.add(crown);
+          const accent = isBoss ? "#fde047" : "#67e8f9";
+          const tex = getLabelTexture(ch, bg, "#ffffff", accent);
+          const rimMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0xfbbf24 : 0x38bdf8, metalness: 0.85, roughness: 0.2 });
+          const faceMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.22, roughness: 0.28 });
+
+          if (variant === 0) {
+            // 1) 날개 달린 원형 엠블럼 요정 (매끄러운 원반 + 펄럭이는 이중 날개!)
+            animParts.animStyle = "flutter";
+            const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.34, 32), [rimMat, faceMat, faceMat]);
+            disc.rotation.x = Math.PI / 2;
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.1, 12, 32), rimMat);
+            root.add(disc, ring);
+
+            const wingMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0xf43f5e : 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.3, metalness: 0.5, roughness: 0.25, transparent: true, opacity: 0.88 });
+            [-1, 1].forEach(s => {
+              const wPivot = new THREE.Group();
+              wPivot.position.set(s * 1.12, 0.08, -0.05);
+              const feather1 = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 12), wingMat);
+              feather1.scale.set(1.45, 0.42, 0.14);
+              feather1.position.set(s * 0.72, 0.16, 0);
+              const feather2 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 14, 10), wingMat);
+              feather2.scale.set(1.3, 0.34, 0.12);
+              feather2.position.set(s * 0.58, -0.28, -0.06);
+              wPivot.add(feather1, feather2);
+              root.add(wPivot);
+              if (s < 0) animParts.wingsL.push(wPivot); else animParts.wingsR.push(wPivot);
+            });
+          } else if (variant === 1) {
+            // 2) 통통 튀는 글로시 구체 마스코트 + 3D 눈 + 회전 헤일로
+            animParts.animStyle = "bounceHop";
+            const orb = new THREE.Mesh(new THREE.SphereGeometry(1.08, 26, 20), new THREE.MeshStandardMaterial({ color: bg, metalness: 0.38, roughness: 0.2 }));
+            const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.12, 28), [rimMat, faceMat, faceMat]);
+            badge.rotation.x = Math.PI / 2;
+            badge.position.z = 1.04;
+            const halo = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.07, 10, 28), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+            halo.rotation.x = Math.PI / 2;
+            halo.position.y = 1.25;
+            halo.userData.spinAxis = "y";
+            animParts.spinners.push(halo);
+            animParts.pulseBody = orb;
+            root.add(orb, badge, halo);
+          } else {
+            // 3) 보스/엘리트: 꼬인 에너지 토러스 매듭 코어 + 원형 왕관 문장 + 위성 보석
+            animParts.animStyle = "orbitHover";
+            const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(0.82, 0.22, 64, 10), rimMat);
+            const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.24, 32), [rimMat, faceMat, faceMat]);
+            crest.rotation.x = Math.PI / 2;
+            crest.position.z = 0.78;
+            const orbit = new THREE.Group();
+            orbit.userData.spinAxis = "z";
+            for (let i = 0; i < 6; i++) {
+              const ang = (i / 6) * Math.PI * 2;
+              const gem = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : 0x38bdf8 }));
+              gem.position.set(Math.cos(ang) * 1.68, Math.sin(ang) * 1.68, 0);
+              orbit.add(gem);
+            }
+            animParts.spinners.push(orbit);
+            root.add(knot, crest, orbit);
           }
-          const glow = makeGlowSprite(isBoss ? glowRed : glowGold, 2.4);
-          glow.position.z = -1.2;
+
+          const glow = makeGlowSprite(isBoss ? glowRed : glowGold, 2.5);
+          glow.position.z = -1.1;
           animParts.engines.push(glow);
           root.add(glow);
         } else if (themeKey === "monster") {
-          // 자연 속 생물 몬스터 (슬라임 / 날개 벌레 / 가시 골렘 / 거대 식물 보스)
-          const bodyCol = isBoss ? 0x991b1b : (isMid ? 0xd97706 : [0x22c55e, 0x06b6d4, 0xa855f7, 0x84cc16][Math.floor(Math.random() * 4)]);
-          const bodyMat = new THREE.MeshStandardMaterial({ color: bodyCol, metalness: 0.15, roughness: 0.42, transparent: !isBoss, opacity: 0.94 });
-          const blob = new THREE.Mesh(new THREE.SphereGeometry(1.28, 16, 12), bodyMat);
-          blob.scale.set(1.15, 0.92, 1.0);
-          root.add(blob);
-          // 눈 두 개
-          const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
-          const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-          [-1, 1].forEach(s => {
-            const ew = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), eyeWhite);
-            ew.position.set(s * 0.45, 0.25, 1.05);
-            const ep = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), pupilMat);
-            ep.position.set(s * 0.45, 0.25, 1.28);
-            const wing = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 4), new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.6 }));
-            wing.rotation.z = s * -1.2;
-            wing.position.set(s * 1.45, 0.2, 0);
-            root.add(ew, ep, wing);
-          });
-          // 머리 위 뿔/잎사귀
-          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 6), new THREE.MeshBasicMaterial({ color: isBoss ? 0xfde047 : 0x86efac }));
-          spike.position.y = 1.4;
-          root.add(spike);
+          const bodyCol = isBoss ? 0xbe123c : (isMid ? 0xd97706 : [0x22c55e, 0x06b6d4, 0xa855f7, 0x84cc16][Math.floor(Math.random() * 4)]);
+          if (variant === 0) {
+            // 1) 숲의 잠자리/나비 정령 (4장 투명 날개 펄럭임!)
+            animParts.animStyle = "flutter";
+            const mat = new THREE.MeshStandardMaterial({ color: bodyCol, metalness: 0.22, roughness: 0.32 });
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 16), mat); head.position.z = 0.85;
+            const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.68, 20, 16), mat); thorax.scale.set(0.95, 0.85, 1.35);
+            const tail = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.5 }));
+            tail.scale.set(0.85, 0.85, 1.9); tail.position.z = -1.25;
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            [-1, 1].forEach(s => {
+              const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), eyeMat);
+              eye.position.set(s * 0.32, 0.16, 1.25);
+              const wMat = new THREE.MeshStandardMaterial({ color: 0xa7f3d0, emissive: 0x10b981, emissiveIntensity: 0.35, transparent: true, opacity: 0.72, roughness: 0.15 });
+              const wp = new THREE.Group();
+              wp.position.set(s * 0.55, 0.18, 0.15);
+              const w1 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 12), wMat); w1.scale.set(1.9, 0.08, 0.62); w1.position.set(s * 1.1, 0, 0.18);
+              const w2 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), wMat); w2.scale.set(1.55, 0.08, 0.5); w2.position.set(s * 0.85, -0.05, -0.45);
+              wp.add(w1, w2);
+              root.add(eye, wp);
+              if (s < 0) animParts.wingsL.push(wp); else animParts.wingsR.push(wp);
+            });
+            root.add(head, thorax, tail);
+          } else if (variant === 1) {
+            // 2) 발광 해파리 크리처 (맥동하는 투명 돔 + 6개 흔들리는 촉수!)
+            animParts.animStyle = "jellyPulse";
+            const bellMat = new THREE.MeshStandardMaterial({ color: bodyCol, emissive: bodyCol, emissiveIntensity: 0.35, metalness: 0.15, roughness: 0.15, transparent: true, opacity: 0.78 });
+            const bell = new THREE.Mesh(new THREE.SphereGeometry(1.18, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.62), bellMat);
+            bell.position.y = 0.25;
+            const innerCore = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+            innerCore.position.y = 0.38;
+            animParts.pulseBody = bell;
+            const tentMat = new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 0.45, roughness: 0.3 });
+            for (let i = 0; i < 6; i++) {
+              const ang = (i / 6) * Math.PI * 2;
+              const tPivot = new THREE.Group();
+              tPivot.position.set(Math.cos(ang) * 0.58, 0.08, Math.sin(ang) * 0.58);
+              const tMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.03, 1.55, 10), tentMat);
+              tMesh.position.y = -0.78;
+              tPivot.add(tMesh);
+              tPivot.userData.phaseOff = i * 1.05;
+              animParts.tentacles.push(tPivot);
+              root.add(tPivot);
+            }
+            root.add(bell, innerCore);
+          } else {
+            // 3) 꽃/식충식물 몬스터 (겹겹이 피어난 꽃잎 + 귀여운 눈 + 덩굴)
+            animParts.animStyle = "bounceHop";
+            const coreMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0x7f1d1d : 0x15803d, roughness: 0.42 });
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 18), coreMat);
+            animParts.pulseBody = head;
+            const petalMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0xf43f5e : 0xf472b6, emissive: isBoss ? 0x991b1b : 0x831843, emissiveIntensity: 0.3, roughness: 0.3 });
+            const petalRing = new THREE.Group();
+            petalRing.userData.spinAxis = "z";
+            for (let i = 0; i < 7; i++) {
+              const ang = (i / 7) * Math.PI * 2;
+              const pet = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 12), petalMat);
+              pet.scale.set(0.65, 1.35, 0.25);
+              pet.position.set(Math.cos(ang) * 1.05, Math.sin(ang) * 1.05, -0.05);
+              pet.rotation.z = ang - Math.PI / 2;
+              petalRing.add(pet);
+            }
+            animParts.spinners.push(petalRing);
+            const ewMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const epMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            [-1, 1].forEach(s => {
+              const ew = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), ewMat); ew.position.set(s * 0.36, 0.16, 0.85);
+              const ep = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), epMat); ep.position.set(s * 0.36, 0.16, 1.06);
+              root.add(ew, ep);
+            });
+            root.add(head, petalRing);
+          }
           const aura = makeGlowSprite(isBoss ? glowRed : glowEmerald, 2.5);
-          aura.position.z = -1.1;
+          aura.position.z = -1.0;
           animParts.engines.push(aura);
           root.add(aura);
         } else if (themeKey === "sky") {
-          // 열기구 / 비행기 테마
           const col = [0xf43f5e, 0xfbbf24, 0x38bdf8, 0xa855f7][Math.floor(Math.random() * 4)];
-          const balloon = new THREE.Mesh(
-            new THREE.SphereGeometry(1.35, 16, 12),
-            new THREE.MeshStandardMaterial({ color: isBoss ? 0x1e293b : col, roughness: 0.45, metalness: 0.15 })
-          );
-          balloon.scale.set(1, 1.22, 1);
-          balloon.position.y = 0.6;
-          const basket = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.6, 0.85), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 }));
-          basket.position.y = -1.15;
-          const stripe = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.08, 6, 20), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-          stripe.rotation.x = Math.PI / 2;
-          stripe.position.y = 0.6;
-          stripe.userData.spinAxis = "y";
-          animParts.spinners.push(stripe);
-          root.add(balloon, basket, stripe);
+          if (variant === 0) {
+            // 1) 하늘 고래 / 날치 (유선형 몸체 + 펄럭이는 가슴 지느러미!)
+            animParts.animStyle = "flutter";
+            const whaleMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0x1e3a8a : 0x38bdf8, metalness: 0.35, roughness: 0.25 });
+            const body = new THREE.Mesh(new THREE.SphereGeometry(1.0, 26, 18), whaleMat);
+            body.scale.set(0.95, 0.82, 2.15);
+            const belly = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 14), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.4 }));
+            belly.scale.set(0.88, 0.5, 1.85); belly.position.y = -0.35;
+            [-1, 1].forEach(s => {
+              const fp = new THREE.Group();
+              fp.position.set(s * 0.82, -0.1, 0.2);
+              const fin = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), whaleMat);
+              fin.scale.set(2.1, 0.14, 0.72); fin.position.set(s * 0.85, 0, -0.15);
+              fp.add(fin);
+              root.add(fp);
+              if (s < 0) animParts.wingsL.push(fp); else animParts.wingsR.push(fp);
+            });
+            const tail = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 10), whaleMat);
+            tail.scale.set(1.85, 0.15, 0.65); tail.position.set(0, 0.08, -2.15);
+            root.add(body, belly, tail);
+          } else if (variant === 1) {
+            // 2) 프로펠러 탐험 비행기 (고속 회전 프로펠러!)
+            animParts.animStyle = "hoverBob";
+            const planeMat = new THREE.MeshStandardMaterial({ color: col, metalness: 0.65, roughness: 0.24 });
+            const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 2.9, 20), planeMat);
+            fuse.rotation.x = Math.PI / 2;
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.45, 18, 14), new THREE.MeshStandardMaterial({ color: 0xfde047, metalness: 0.8, roughness: 0.2 }));
+            nose.position.z = 1.42;
+            const wing = new THREE.Mesh(new THREE.SphereGeometry(1.1, 20, 12), planeMat);
+            wing.scale.set(2.6, 0.1, 0.52); wing.position.set(0, 0.15, 0.35);
+            const tailFin = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.85, 4), planeMat);
+            tailFin.position.set(0, 0.48, -1.25);
+            const propGroup = new THREE.Group();
+            propGroup.position.z = 1.88;
+            const p1 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 0.04), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+            const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.35, 0.04), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+            propGroup.add(p1, p2);
+            animParts.props.push(propGroup);
+            root.add(fuse, nose, wing, tailFin, propGroup);
+          } else {
+            // 3) 둥근 리브드 열기구
+            animParts.animStyle = "bounceHop";
+            const balloon = new THREE.Mesh(new THREE.SphereGeometry(1.38, 28, 20), new THREE.MeshStandardMaterial({ color: isBoss ? 0x1e293b : col, roughness: 0.35, metalness: 0.15 }));
+            balloon.scale.set(1, 1.24, 1); balloon.position.y = 0.65;
+            const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.95, 20), new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 }));
+            skirt.rotation.x = Math.PI; skirt.position.y = -0.75;
+            const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.38, 0.55, 16), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 }));
+            basket.position.y = -1.65;
+            const flame = makeGlowSprite(glowOrange, 1.15); flame.position.y = -1.1;
+            animParts.engines.push(flame);
+            root.add(balloon, skirt, basket, flame);
+          }
         } else {
-          // 화염/용암 기사 & 대마왕 (lava)
-          const armor = new THREE.MeshStandardMaterial({ color: isBoss ? 0x18181b : 0x27272a, emissive: 0x991b1b, emissiveIntensity: 0.5, metalness: 0.75, roughness: 0.3 });
-          const torso = new THREE.Mesh(new THREE.OctahedronGeometry(1.42, 0), armor);
-          const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
-          core.position.z = 0.95;
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.12, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
-          animParts.spinners.push(ring);
-          [-1, 1].forEach(s => {
-            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.35, 6), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-            horn.position.set(s * 0.95, 1.35, 0.2);
-            horn.rotation.z = s * -0.45;
-            root.add(horn);
-          });
+          // 화염/용암 왕궁 (lava): 불사조 / 용암 투구 기사 / 폭풍 드래곤 대마왕
+          const armor = new THREE.MeshStandardMaterial({ color: isBoss ? 0x18181b : 0x27272a, emissive: 0x991b1b, emissiveIntensity: 0.55, metalness: 0.8, roughness: 0.25 });
+          if (variant === 0) {
+            // 1) 화염 불사조 (Fire Phoenix)
+            animParts.animStyle = "flutter";
+            const fireMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xdc2626, emissiveIntensity: 0.72, roughness: 0.2 });
+            const torso = new THREE.Mesh(new THREE.SphereGeometry(0.85, 22, 16), fireMat); torso.scale.set(0.85, 0.78, 1.65);
+            const crest = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+            crest.position.set(0, 0.72, 0.85); crest.rotation.x = -0.5;
+            [-1, 1].forEach(s => {
+              const wp = new THREE.Group();
+              wp.position.set(s * 0.72, 0.12, 0.1);
+              const w1 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 18, 12), fireMat); w1.scale.set(2.2, 0.12, 0.85); w1.position.set(s * 1.25, 0.1, -0.15);
+              wp.add(w1);
+              root.add(wp);
+              if (s < 0) animParts.wingsL.push(wp); else animParts.wingsR.push(wp);
+            });
+            root.add(torso, crest);
+          } else {
+            // 2) 용암 투구 기사 / 최종보스 폭풍 드래곤 대마왕
+            animParts.animStyle = isBoss ? "flutter" : "orbitHover";
+            const helm = new THREE.Mesh(new THREE.SphereGeometry(1.18, 26, 20), armor);
+            helm.scale.set(1.0, 1.15, 1.05);
+            const visor = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.16, 10, 24, Math.PI), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+            visor.position.set(0, 0.12, 0.72); visor.rotation.x = Math.PI / 2;
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.11, 10, 32), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+            animParts.spinners.push(ring);
+            [-1, 1].forEach(s => {
+              const horn = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.16, 10, 18, Math.PI * 0.72), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x9a3412, emissiveIntensity: 0.45, metalness: 0.7, roughness: 0.25 }));
+              horn.position.set(s * 0.72, 0.85, 0.15);
+              horn.rotation.z = s < 0 ? 0.6 : Math.PI - 0.6;
+              root.add(horn);
+              if (isBoss) {
+                const wp = new THREE.Group();
+                wp.position.set(s * 1.15, 0.2, -0.2);
+                const wing = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 12), new THREE.MeshStandardMaterial({ color: 0x450a0a, emissive: 0xe11d48, emissiveIntensity: 0.55, roughness: 0.3 }));
+                wing.scale.set(2.3, 0.12, 1.1); wing.position.set(s * 1.45, 0.2, -0.2);
+                wp.add(wing);
+                root.add(wp);
+                if (s < 0) animParts.wingsL.push(wp); else animParts.wingsR.push(wp);
+              }
+            });
+            root.add(helm, visor, ring);
+          }
           const fl = makeGlowSprite(glowRed, 3.0);
           fl.position.z = -1.2;
           animParts.engines.push(fl);
-          root.add(torso, core, ring, fl);
+          root.add(fl);
         }
 
         root.scale.setScalar(scaleMul);
@@ -2996,7 +3280,7 @@
       }
 
       function spawnEnemy(forcedTier) {
-        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy;
         const stg = STAGES[state.stageIdx] || STAGES[0];
         const w = state.stageIdx + 1;
         let tier = forcedTier;
@@ -3764,8 +4048,7 @@
 
       const stageAskedKeys = new Set();
       function pickByGrade(bank, quizType) {
-        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
-        const g = cfg.grade;
+        const g = state.grade || 3;
         // 1순위: 해당 학년 미출제 -> 2순위: 이하 학년 미출제 -> 3순위: 전체 미출제
         let pool = bank.filter(item => item.g === g && !stageAskedKeys.has(quizType + ':' + item.q));
         if (pool.length === 0) pool = bank.filter(item => item.g <= g && !stageAskedKeys.has(quizType + ':' + item.q));
@@ -3798,11 +4081,10 @@
       }
 
       function generateQuestionCandidate(quizType) {
-        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
-        const g = cfg.grade;
+        const g = state.grade || 3;
 
-        // 초3: 숫자 나라(사칙연산)에서는 나눗셈 없이 덧셈/뺄셈/곱셈 랜덤 출제
-        if (g === 3 && ['add', 'sub', 'mul', 'div'].includes(quizType)) {
+        // 초3 또는 쉬움 모드: 숫자 나라(사칙연산)에서는 나눗셈 없이 덧셈/뺄셈/곱셈 랜덤 출제
+        if ((g === 3 || state.difficulty === 'easy') && ['add', 'sub', 'mul', 'div'].includes(quizType)) {
           const pool = ['add', 'sub', 'mul'];
           quizType = pool[Math.floor(Math.random() * pool.length)];
         }
@@ -3893,7 +4175,7 @@
 
       function startQuizTimer() {
         stopQuizTimer();
-        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy;
         quizState.maxTime = diff.quizSec;
         quizState.timer = diff.quizSec;
         updateQuizTimerUI();
@@ -3927,7 +4209,7 @@
       function handleQuizTimeout() {
         if (quizState.locked) return;
         quizState.locked = true;
-        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy;
         SFX.playWrong();
         quizCard.classList.remove('wrong-shake');
         void quizCard.offsetWidth;
@@ -4001,7 +4283,7 @@
 
       function renderQuestion() {
         const stg = STAGES[state.stageIdx] || STAGES[0];
-        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy;
         quizState.retriesLeft = diff.maxRetries || 0;
         quizState.hintUsed = false;
         quizDots.innerHTML = '';
@@ -4057,6 +4339,7 @@
               }
               state.score += 350;
               state.stageScore += 350;
+              addUltCharge(18);
               mpSyncMe();
               updateHUD();
               quizModal.classList.add('hidden');
@@ -4131,6 +4414,11 @@
         }
 
         hintBadge.textContent = `💡 ${state.hints || 0}`;
+        const up = Math.min(100, Math.round(state.ultCharge || 0));
+        ultFill.style.height = `${up}%`;
+        ultPct.textContent = up >= 100 ? '발동!' : `${up}%`;
+        btnUlt.classList.toggle('ready', up >= 100);
+        btnUlt.disabled = up < 100;
         if (state.activeElem && state.elemTimer > 0 && ELEMENT_TYPES[state.activeElem]) {
           const el = ELEMENT_TYPES[state.activeElem];
           elemBadge.textContent = `${el.icon} ${el.name} ${Math.ceil(state.elemTimer)}s`;
@@ -4272,7 +4560,7 @@
         cores.splice(idx, 1);
 
         if (itemType === 'ammo') {
-          const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+          const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy;
           const add = diff.ammoPack || 24;
           if (state.maxAmmo !== Infinity) state.ammo = Math.min(state.maxAmmo, state.ammo + add);
           state.shield = Math.min(state.maxShield, state.shield + 8);
@@ -4456,7 +4744,7 @@
           }
 
           // 스테이지 진행 (학년별 스폰 템포 조절)
-          const diffCfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+          const diffCfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy;
           const curStg = STAGES[state.stageIdx] || STAGES[0];
           state.wave = state.stageIdx + 1;
 
@@ -4578,13 +4866,39 @@
             e.bankAngle = e.bankAngle + (targetBank - e.bankAngle) * (1 - Math.exp(-8 * dt));
             e.mesh.rotateZ(e.bankAngle);
 
-            // 엔진 글로우 펄스 & 센서 회전 (부드러운 전환으로 번쩍임 제거)
+            // 형태별 맞춤 애니메이션 (날개짓 · 촉수 물결 · 프로펠러 회전 · 해파리 맥동 · 호버 바운스)
             const ap = e.mesh.userData.animParts;
             if (ap) {
+              if (ap.animStyle === 'bounceHop') {
+                e.mesh.position.y += Math.sin(e.phase * 2.2) * dt * 1.85;
+              } else if (ap.animStyle === 'jellyPulse') {
+                e.mesh.position.y += Math.sin(e.phase * 1.6) * dt * 1.35;
+              } else if (ap.animStyle === 'flutter') {
+                e.mesh.position.y += Math.cos(e.phase * 2.5) * dt * 1.1;
+              }
+              if (ap.wingsL && ap.wingsL.length) {
+                const flap = Math.sin(nowSec * 12 + e.phase) * 0.55;
+                ap.wingsL.forEach(w => { w.rotation.z = flap; });
+                ap.wingsR.forEach(w => { w.rotation.z = -flap; });
+              }
+              if (ap.tentacles && ap.tentacles.length) {
+                ap.tentacles.forEach(tp => {
+                  const ph = nowSec * 5.2 + e.phase + (tp.userData.phaseOff || 0);
+                  tp.rotation.x = Math.sin(ph) * 0.38;
+                  tp.rotation.z = Math.cos(ph * 0.8) * 0.28;
+                });
+              }
+              if (ap.props && ap.props.length) {
+                ap.props.forEach(pr => { pr.rotation.z += dt * 26; });
+              }
+              if (ap.pulseBody) {
+                const ps = 1 + Math.sin(nowSec * 5 + e.phase) * 0.08;
+                ap.pulseBody.scale.set(ps, 1 / Math.sqrt(ps), ps);
+              }
               ap.engines.forEach(fl => {
                 const base = e.tier === 'boss' ? 1.85 : (e.tier === 'saucer' ? 1.55 : 1.05);
-                const s = base + Math.sin(nowSec * 9 + e.phase) * 0.08;
-                fl.scale.set(s, s, 1);
+                const sc = base + Math.sin(nowSec * 9 + e.phase) * 0.08;
+                fl.scale.set(sc, sc, 1);
               });
               ap.spinners.forEach(sp => {
                 if (sp.userData && sp.userData.spinAxis === 'y') sp.rotation.y += dt * 1.8;
@@ -4692,6 +5006,7 @@
                     spawnDamagePopup(nearby.mesh.position, `⚡ -${Math.round(p.dmg * 6.5)}`, '#fde047');
                   }
                 }
+                addUltCharge(4);
                 SFX.playMetalHit();
                 spawnExplosion(p.mesh.position, p.colorHex, false);
                 spawnDamagePopup(p.mesh.position, `-${Math.round(p.dmg * 10)}`, p.elemKey === 'ice' ? '#67e8f9' : (p.elemKey === 'shock' ? '#fde047' : '#e0f2fe'));
@@ -4704,6 +5019,7 @@
                   state.stageScore += e.score;
                   state.kills++;
                   state.stageKills++;
+                  addUltCharge(10);
                   mpSyncMe();
                   if (mp.active) mpBroadcast({ type: 'coop_kill' });
                   enemies.splice(ei, 1);
@@ -4915,6 +5231,108 @@
         requestAnimationFrame(stepWarp);
       }
 
+      function addUltCharge(amt) {
+        const prev = state.ultCharge || 0;
+        state.ultCharge = Math.min(100, prev + amt);
+        if (prev < 100 && state.ultCharge >= 100) {
+          SFX.playChime([523.25, 783.99, 1046.5, 1318.5]);
+          showBanner('💥 광역기 충전 완료! [💥 광역기] 버튼을 눌러 발동하세요!');
+        }
+        updateHUD();
+      }
+
+      function activateUltimate() {
+        if (state.phase !== 'PLAYING' || (state.ultCharge || 0) < 100) return;
+        state.ultCharge = 0;
+        updateHUD();
+
+        // 전방위 초신성 광역기 연출!
+        SFX.playChime([261.6, 523.25, 783.99, 1046.5, 1568]);
+        SFX.playExplosion(true);
+        ultFlash.classList.add('blast');
+        setTimeout(() => ultFlash.classList.remove('blast'), 90);
+        document.body.classList.remove('shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('shake');
+        showBanner('💥 초신성 광역기 발동! 주변 적 전원 섬멸!');
+
+        // 대형 3D 충격파 링 2개
+        const fwdPos = new THREE.Vector3(0, 0, -14).applyQuaternion(camera.quaternion);
+        spawnExplosion(fwdPos, 0xfde047, true, 'missile');
+
+        const stg = STAGES[state.stageIdx] || STAGES[0];
+        let destroyed = 0;
+        let bossKilled = null;
+        let midKilled = null;
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (e.isBoss || e.isMidBoss) {
+            const bigDmg = e.maxHp * 0.45;
+            e.hp -= bigDmg;
+            if (mp.active) mpBroadcast({ type: 'boss_dmg', dmg: bigDmg });
+            spawnExplosion(e.mesh.position, 0xfde047, true, 'shock');
+            spawnDamagePopup(e.mesh.position, `💥 -${Math.round(bigDmg * 10)}`, '#fde047');
+            if (e.hp <= 0) {
+              state.score += e.score;
+              state.stageScore += e.score;
+              state.kills++;
+              state.stageKills++;
+              enemies.splice(i, 1);
+              triggerEnemyDeath(e, 'missile');
+              if (e.isBoss) bossKilled = e; else midKilled = e;
+            }
+          } else {
+            destroyed++;
+            state.score += e.score;
+            state.stageScore += e.score;
+            state.kills++;
+            state.stageKills++;
+            spawnDamagePopup(e.mesh.position, `💥 +${e.score}`, '#fde047');
+            enemies.splice(i, 1);
+            triggerEnemyDeath(e, state.activeElem || 'shock');
+            if (mp.active) mpBroadcast({ type: 'coop_kill' });
+          }
+        }
+        mpSyncMe();
+        updateHUD();
+
+        if (bossKilled && state.stagePhase === 'boss') {
+          state.stagePhase = 'clearing';
+          state.shield = Math.min(state.maxShield, state.shield + 35);
+          showDialogue(stg.clear, () => {
+            const nextIdx = getNextStageIdx();
+            if (mp.active) {
+              if (mp.isHost) showStageResultModal(stg.name, nextIdx === null ? STAGES.length : nextIdx, true);
+              return;
+            }
+            if (nextIdx === null) showVictory();
+            else {
+              const nextStg = STAGES[nextIdx];
+              playTimeWarp(`🚀 ${nextStg.icon} ${nextStg.name} 워프!`, () => enterStage(nextIdx));
+            }
+          }, 'ally');
+        } else if (midKilled && state.stagePhase === 'midboss') {
+          state.stagePhase = 'normal';
+          state.shield = Math.min(state.maxShield, state.shield + 20);
+          if (!state.bossSpawned && state.stageKills >= stg.killsToBoss) {
+            enterBossDuel('boss', stg);
+          }
+        } else if (state.stagePhase === 'normal') {
+          if (stg.killsToMid > 0 && !state.midSpawned && state.stageKills >= stg.killsToMid) {
+            enterBossDuel('midboss', stg);
+          } else if (!state.bossSpawned && state.stageKills >= stg.killsToBoss) {
+            enterBossDuel('boss', stg);
+          }
+        }
+        updateHUD();
+      }
+
+      btnUlt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        activateUltimate();
+      });
+
       function applyPlayerDamage(amt) {
         state.shield = Math.max(0, state.shield - amt);
         updateHUD();
@@ -5036,13 +5454,22 @@
         gyroModal.classList.remove('hidden');
       });
 
-      // 학년 / 난이도 선택 버튼 (초3~초6)
-      document.querySelectorAll('.diff-btn').forEach((btn) => {
+      // 1) 학년 선택 버튼 (문제 난이도: 초3~초6)
+      document.querySelectorAll('.grade-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.grade-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          state.difficulty = btn.dataset.diff || 'g3';
-          const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+          state.grade = parseInt(btn.dataset.grade || '3', 10) || 3;
+        });
+      });
+
+      // 2) 게임 난이도 선택 버튼 (쉬움/보통/어려움)
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.difficulty = btn.dataset.diff || 'easy';
+          const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy;
           diffHint.textContent = cfg.hint;
         });
       });
@@ -5184,7 +5611,7 @@
         smartReticle.classList.add('hidden');
         edgeIndicators.innerHTML = '';
         document.getElementById('vicScore').textContent = String(state.score);
-        document.getElementById('vicDiff').textContent = (DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3).label;
+        document.getElementById('vicDiff').textContent = `초${state.grade} · ${(DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy).label}`;
         document.getElementById('vicKills').textContent = `${state.kills}대`;
         document.getElementById('vicSolved').textContent = `${state.solvedCount}문제`;
         if (mp.active) {
@@ -5201,7 +5628,7 @@
       function startGame() {
         stopQuizTimer();
         clearWorld();
-        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy;
         const selectedStage = parseInt(stageSelect.value, 10);
         state.stageOrder = buildRandomStageOrder(isNaN(selectedStage) ? -1 : selectedStage);
         state.orderPos = 0;
@@ -5213,6 +5640,7 @@
         state.elemTimer = 0;
         state.emptyBeepCd = 0;
         state.hints = 0;
+        state.ultCharge = 0;
         state.score = 0;
         state.stageScore = 0;
         state.weaponLevel = 1;
@@ -5252,7 +5680,7 @@
         smartReticle.classList.add('hidden');
         edgeIndicators.innerHTML = '';
         const stg = STAGES[state.stageIdx] || STAGES[0];
-        document.getElementById('goStageDesc').textContent = `도달: ${stg.id}단계 · ${stg.name} (${(DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3).label})`;
+        document.getElementById('goStageDesc').textContent = `도달: ${stg.id}단계 · ${stg.name} (${(DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy).label})`;
         document.getElementById('goScore').textContent = String(state.score);
         document.getElementById('goLevel').textContent = `LV.${state.weaponLevel}`;
         document.getElementById('goKills').textContent = `${state.kills}대`;
@@ -5380,7 +5808,7 @@
       }
 
       function getMyGradeLabel() {
-        return (DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3).label;
+        return `초${state.grade}·${(DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.easy).label}`;
       }
 
       function ensureMyMpRecord() {
