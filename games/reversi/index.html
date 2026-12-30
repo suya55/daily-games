@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>조각 뒤집기 REVERSI</title>
+  <style>
+    /* ==========================================================================
+       1. 디자인 토큰 및 기본 리셋 (Orda Reversi 무광 그레이 & 빨강/하양 테마)
+       ========================================================================== */
+    :root {
+      --bg-app: #eef1f5;
+      --bg-app-grad: radial-gradient(circle at 50% 0%, #f8fafc 0%, #dde3ec 100%);
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+
+      /* 오르다 보드판 무광 회색 플라스틱 컬러 */
+      --board-frame-top: #9aa3ad;
+      --board-frame-mid: #86909b;
+      --board-frame-bot: #6e7782;
+      --board-well: #78828d;
+      --slot-bg: #6b747f;
+      --slot-border-light: rgba(255, 255, 255, 0.25);
+      --slot-border-dark: rgba(15, 23, 42, 0.45);
+
+      /* 빨강 / 하양 입체 조각 컬러 */
+      --red-main: #dc352e;
+      --red-light: #f2564f;
+      --red-dark: #a61e18;
+      --red-glow: rgba(220, 53, 46, 0.35);
+
+      --white-main: #f5f2e9;
+      --white-light: #ffffff;
+      --white-dark: #d5cfc0;
+      --white-glow: rgba(148, 163, 184, 0.45);
+
+      --accent-gold: #f59e0b;
+      --card-bg: rgba(255, 255, 255, 0.88);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-app);
+      background-image: var(--bg-app-grad);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+      touch-action: manipulation;
+    }
+
+    /* ==========================================================================
+       2. 모바일 퍼스트 전체 레이아웃 (100dvh 스크롤 없음)
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      max-width: 520px;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+      gap: 8px;
+    }
+
+    /* 상단 헤더 (타이틀 + 시계) */
+    .header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+    }
+
+    .brand h1 {
+      font-size: clamp(1.15rem, 4.6vw, 1.45rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #1e293b;
+    }
+
+    .brand-badge {
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #dc352e, #b91c1c);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(220, 53, 46, 0.3);
+    }
+
+    .clock-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-bg);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+      padding: 5px 11px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .clock-label {
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .clock-divider {
+      width: 1px;
+      height: 12px;
+      background: #cbd5e1;
+    }
+
+    /* ==========================================================================
+       3. 스코어보드 & 줄다리기 게이지
+       ========================================================================== */
+    .scoreboard-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .score-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .player-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      background: var(--card-bg);
+      border: 2px solid transparent;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, opacity 0.22s ease;
+    }
+
+    .player-card.inactive {
+      opacity: 0.68;
+      transform: scale(0.98);
+    }
+
+    .player-card.active-red {
+      border-color: var(--red-main);
+      box-shadow: 0 6px 16px var(--red-glow);
+      transform: translateY(-1px);
+    }
+
+    .player-card.active-white {
+      border-color: #64748b;
+      box-shadow: 0 6px 16px var(--white-glow);
+      transform: translateY(-1px);
+    }
+
+    .player-info {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .mini-tile {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      flex-shrink: 0;
+    }
+
+    .mini-tile.red {
+      background: linear-gradient(145deg, var(--red-light), var(--red-main) 55%, var(--red-dark));
+      box-shadow: inset 1.5px 1.5px 2px rgba(255,255,255,0.4), inset -1.5px -1.5px 3px rgba(0,0,0,0.3), 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .mini-tile.white {
+      background: linear-gradient(145deg, var(--white-light), var(--white-main) 60%, var(--white-dark));
+      box-shadow: inset 1.5px 1.5px 2px rgba(255,255,255,0.9), inset -1.5px -1.5px 3px rgba(0,0,0,0.18), 0 2px 4px rgba(0,0,0,0.16);
+      border: 1px solid #d6d0c2;
+    }
+
+    .player-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .player-name {
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .turn-badge {
+      font-size: 0.66rem;
+      font-weight: 700;
+      margin-top: 2px;
+      color: var(--text-secondary);
+    }
+
+    .player-card.active-red .turn-badge {
+      color: var(--red-main);
+    }
+
+    .player-card.active-white .turn-badge {
+      color: #334155;
+    }
+
+    .score-num {
+      font-size: 1.55rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+
+    /* 줄다리기 점수 바 */
+    .tug-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      overflow: hidden;
+      display: flex;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .tug-red {
+      height: 100%;
+      background: linear-gradient(90deg, #b91c1c, #ef4444);
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tug-white {
+      height: 100%;
+      background: linear-gradient(90deg, #e5e0d3, #ffffff);
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ==========================================================================
+       4. 오르다 스타일 8x8 무광 플라스틱 보드 & 3D 조각
+       ========================================================================== */
+    .board-stage {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .board-frame {
+      position: relative;
+      /* 화면 높이와 너비 중 작은 쪽에 맞춰 정사각형 유지 */
+      width: min(94vw, 460px, calc(100dvh - 235px));
+      height: min(94vw, 460px, calc(100dvh - 235px));
+      padding: clamp(8px, 2.2vw, 14px);
+      border-radius: 20px;
+      background: linear-gradient(155deg, var(--board-frame-top) 0%, var(--board-frame-mid) 48%, var(--board-frame-bot) 100%);
+      box-shadow:
+        0 14px 30px rgba(15, 23, 42, 0.24),
+        0 4px 10px rgba(15, 23, 42, 0.14),
+        inset 0 2px 3px rgba(255, 255, 255, 0.42),
+        inset 0 -3px 6px rgba(15, 23, 42, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 보드 내부 오목한 그리드 영역 */
+    .board-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      gap: clamp(2px, 0.7vw, 4px);
+      padding: clamp(3px, 0.9vw, 5px);
+      border-radius: 12px;
+      background: var(--board-well);
+      box-shadow:
+        inset 0 3px 7px rgba(15, 23, 42, 0.45),
+        inset 0 -1px 2px rgba(255, 255, 255, 0.22);
+    }
+
+    /* 각 사각형 홈(슬롯) */
+    .cell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(145deg, #626b76, #737d89);
+      box-shadow:
+        inset 1.5px 1.5px 3px var(--slot-border-dark),
+        inset -1px -1px 2px var(--slot-border-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: default;
+      perspective: 550px;
+      transition: background 0.15s ease;
+    }
+
+    .cell.valid-move {
+      cursor: pointer;
+    }
+
+    .cell.valid-move:active {
+      transform: scale(0.95);
+    }
+
+    /* 마지막으로 둔 자리 강조 */
+    .cell.last-move::after {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      border-radius: 6px;
+      border: 2px solid rgba(250, 204, 21, 0.9);
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.55);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* 힌트 마커 (둘 수 있는 곳 + 뒤집힐 개수 표시) */
+    .hint-marker {
+      width: 58%;
+      height: 58%;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(0.62rem, 2.5vw, 0.78rem);
+      font-weight: 800;
+      pointer-events: none;
+      animation: hintPulse 1.5s infinite ease-in-out;
+    }
+
+    .hint-marker.hint-red {
+      background: rgba(220, 53, 46, 0.22);
+      border: 1.5px dashed rgba(248, 113, 113, 0.9);
+      color: #fee2e2;
+    }
+
+    .hint-marker.hint-white {
+      background: rgba(255, 255, 255, 0.24);
+      border: 1.5px dashed rgba(255, 255, 255, 0.9);
+      color: #ffffff;
+    }
+
+    @keyframes hintPulse {
+      0%, 100% { transform: scale(0.92); opacity: 0.78; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
+
+    /* 3D 양면 플라스틱 조각: 배치 애니메이션(.piece-drop)과 3D 회전(.piece-inner) 완전 분리 */
+    .piece-drop {
+      position: relative;
+      width: 90%;
+      height: 90%;
+      perspective: 550px;
+      z-index: 2;
+    }
+
+    /* 새로 놓일 때 통통 튀는 착지 애니메이션 (rotateY에 절대 간섭하지 않음) */
+    .piece-drop.drop-in {
+      animation: pieceDrop 0.26s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+    }
+
+    @keyframes pieceDrop {
+      0% { transform: scale(0.42) translateY(-10px); opacity: 0.25; }
+      70% { transform: scale(1.07) translateY(0); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    /* 오직 3D 뒤집기(rotateY)만 담당하는 내부 컨테이너 */
+    .piece-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transform: rotateY(0deg);
+      will-change: transform;
+    }
+
+    /* 뒤집힐 때만 부드러운 3D 회전 transition 적용 (초기 생성 시 번쩍임 방지) */
+    .piece-inner.can-flip {
+      transition: transform 0.46s cubic-bezier(0.34, 1.45, 0.64, 1);
+    }
+
+    .piece-inner.is-white {
+      transform: rotateY(180deg);
+    }
+
+    .tile-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 5px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    /* 빨강 면 */
+    .face-red {
+      background: linear-gradient(145deg, var(--red-light) 0%, var(--red-main) 52%, var(--red-dark) 100%);
+      box-shadow:
+        inset 1.5px 1.5px 2px rgba(255, 255, 255, 0.45),
+        inset -2px -2px 3px rgba(90, 10, 10, 0.45),
+        0 2px 4px rgba(15, 23, 42, 0.38);
+    }
+
+    /* 하양(아이보리) 면 */
+    .face-white {
+      transform: rotateY(180deg);
+      background: linear-gradient(145deg, var(--white-light) 0%, var(--white-main) 55%, var(--white-dark) 100%);
+      box-shadow:
+        inset 1.5px 1.5px 2px rgba(255, 255, 255, 0.95),
+        inset -2px -2px 3px rgba(100, 95, 85, 0.32),
+        0 2px 4px rgba(15, 23, 42, 0.32);
+    }
+
+    /* ==========================================================================
+       5. 패스 알림 배너 (보드 중앙 오버레이)
+       ========================================================================== */
+    .pass-banner {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(0.85);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 14px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+    }
+
+    .pass-banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* ==========================================================================
+       6. 하단 컨트롤 버튼 바
+       ========================================================================== */
+    .controls {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.94);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .ctrl-btn.active-toggle {
+      background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+      border-color: #60a5fa;
+      color: #1d4ed8;
+    }
+
+    .ctrl-icon {
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+
+    /* ==========================================================================
+       7. 모달 (승리 화면 / 새 게임 확인 / 게임 규칙)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 50;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      position: relative;
+      width: 100%;
+      max-width: 350px;
+      background: #ffffff;
+      border-radius: 22px;
+      padding: 24px 20px 20px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+      text-align: center;
+      transform: translateY(16px) scale(0.95);
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 52;
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-title {
+      font-size: 1.35rem;
+      font-weight: 900;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+
+    .modal-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    .final-scores {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      margin: 14px 0 20px;
+      padding: 14px;
+      background: #f8fafc;
+      border-radius: 14px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .final-side {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .final-side strong {
+      font-size: 1.8rem;
+      font-weight: 900;
+    }
+
+    .final-vs {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #94a3b8;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .btn-primary, .btn-secondary {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: none;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .btn-primary:active, .btn-secondary:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #dc352e, #b91c1c);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(220, 53, 46, 0.32);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .rules-list {
+      text-align: left;
+      font-size: 0.86rem;
+      color: #334155;
+      line-height: 1.6;
+      margin-bottom: 18px;
+      padding-left: 18px;
+    }
+
+    .rules-list li {
+      margin-bottom: 6px;
+    }
+
+    /* 폭죽 캔버스 */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 51;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 상단 헤더: 타이틀 & 게임 시계 -->
+    <header class="header">
+      <div class="brand">
+        <h1>조각 뒤집기</h1>
+        <span class="brand-badge">REVERSI</span>
+      </div>
+      <div class="clock-pill" aria-label="게임 시간 및 턴 시계">
+        <div class="clock-item">
+          <span class="clock-label">전체</span>
+          <span id="totalClock">00:00</span>
+        </div>
+        <div class="clock-divider"></div>
+        <div class="clock-item">
+          <span class="clock-label">턴</span>
+          <span id="turnClock">00:00</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 스코어보드 & 줄다리기 바 -->
+    <section class="scoreboard-wrap" aria-label="점수판">
+      <div class="score-cards">
+        <div id="cardRed" class="player-card active-red">
+          <div class="player-info">
+            <div class="mini-tile red"></div>
+            <div class="player-meta">
+              <span class="player-name">빨강</span>
+              <span id="statusRed" class="turn-badge">내 차례</span>
+            </div>
+          </div>
+          <span id="scoreRed" class="score-num">2</span>
+        </div>
+
+        <div id="cardWhite" class="player-card inactive">
+          <div class="player-info">
+            <div class="mini-tile white"></div>
+            <div class="player-meta">
+              <span class="player-name">하양</span>
+              <span id="statusWhite" class="turn-badge">대기 중</span>
+            </div>
+          </div>
+          <span id="scoreWhite" class="score-num">2</span>
+        </div>
+      </div>
+
+      <div class="tug-bar" aria-hidden="true">
+        <div id="tugRed" class="tug-red" style="width: 50%;"></div>
+        <div id="tugWhite" class="tug-white" style="width: 50%;"></div>
+      </div>
+    </section>
+
+    <!-- 메인 8x8 오르다 보드 -->
+    <main class="board-stage">
+      <div class="board-frame">
+        <div id="boardGrid" class="board-grid" role="grid" aria-label="8x8 조각 뒤집기 보드"></div>
+      </div>
+      <div id="passBanner" class="pass-banner" role="status" aria-live="polite">
+        둘 곳이 없어 턴이 넘어갑니다!
+      </div>
+    </main>
+
+    <!-- 하단 컨트롤 바 -->
+    <footer class="controls">
+      <button id="btnUndo" class="ctrl-btn" type="button" disabled>
+        <span class="ctrl-icon">↩️</span>
+        <span>무르기</span>
+      </button>
+      <button id="btnHint" class="ctrl-btn active-toggle" type="button">
+        <span class="ctrl-icon">💡</span>
+        <span>힌트</span>
+      </button>
+      <button id="btnSound" class="ctrl-btn active-toggle" type="button">
+        <span class="ctrl-icon">🔊</span>
+        <span>소리</span>
+      </button>
+      <button id="btnRules" class="ctrl-btn" type="button">
+        <span class="ctrl-icon">📖</span>
+        <span>규칙</span>
+      </button>
+      <button id="btnRestart" class="ctrl-btn" type="button">
+        <span class="ctrl-icon">🔄</span>
+        <span>새 게임</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- 폭죽 효과 캔버스 -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- 게임 종료 & 승리 모달 -->
+  <div id="winModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div id="winEmoji" style="font-size: 2.6rem; margin-bottom: 6px;">🏆</div>
+      <h2 id="winTitle" class="modal-title">빨강 승리!</h2>
+      <p id="winSubtitle" class="modal-desc">멋진 전략으로 보드를 장악했습니다.</p>
+      <div class="final-scores">
+        <div class="final-side">
+          <div class="mini-tile red"></div>
+          <span style="font-size: 0.8rem; font-weight: 700; color: #64748b;">빨강</span>
+          <strong id="finalRed">0</strong>
+        </div>
+        <span class="final-vs">VS</span>
+        <div class="final-side">
+          <div class="mini-tile white"></div>
+          <span style="font-size: 0.8rem; font-weight: 700; color: #64748b;">하양</span>
+          <strong id="finalWhite">0</strong>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btnPlayAgain" class="btn-primary" type="button">다시 하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 새 게임 확인 모달 -->
+  <div id="restartModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 class="modal-title">새 게임을 시작할까요?</h2>
+      <p class="modal-desc">현재 진행 중인 게임 기록과 시간이 초기화됩니다.</p>
+      <div class="modal-actions">
+        <button id="btnCancelRestart" class="btn-secondary" type="button">취소</button>
+        <button id="btnConfirmRestart" class="btn-primary" type="button">새 게임</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 규칙 모달 -->
+  <div id="rulesModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 class="modal-title">조각 뒤집기 규칙</h2>
+      <ol class="rules-list">
+        <li><strong>빨강</strong>이 먼저 시작하며, 두 사람이 번갈아 조각을 놓습니다.</li>
+        <li>내 조각과 새로 놓는 조각 사이에 상대방 조각이 가로·세로·대각선으로 끼워지도록 놓아야 합니다.</li>
+        <li>사이에 끼인 상대방의 조각은 모두 <strong>내 색깔로 뒤집힙니다.</strong></li>
+        <li>둘 수 있는 곳이 없으면 자동으로 상대방에게 차례가 넘어갑니다.</li>
+        <li>보드가 가득 차거나 양쪽 모두 둘 곳이 없으면 게임이 끝나고, <strong>조각이 더 많은 쪽이 승리</strong>합니다!</li>
+      </ol>
+      <div class="modal-actions">
+        <button id="btnCloseRules" class="btn-primary" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 조각 뒤집기 (REVERSI) - 오르다 에디션
+     * 단일 HTML 파일 내 완전 독립 실행 (외부 의존성 없음)
+     */
+    (function () {
+      'use strict';
+
+      // 상수 정의
+      const EMPTY = 0;
+      const RED = 1;
+      const WHITE = 2;
+      const DIRECTIONS = [
+        [-1, -1], [-1, 0], [-1, 1],
+        [ 0, -1],          [ 0, 1],
+        [ 1, -1], [ 1, 0], [ 1, 1]
+      ];
+
+      // 게임 상태
+      let board = [];
+      let currentPlayer = RED;
+      let historyStack = [];
+      let lastMove = null;
+      let hintsEnabled = true;
+      let soundEnabled = true;
+      let isAnimating = false;
+      let isGameOver = false;
+
+      // 시계 상태
+      let totalSeconds = 0;
+      let turnSeconds = 0;
+      let clockInterval = null;
+
+      // DOM 요소 캐시
+      const boardGrid = document.getElementById('boardGrid');
+      const scoreRedEl = document.getElementById('scoreRed');
+      const scoreWhiteEl = document.getElementById('scoreWhite');
+      const cardRedEl = document.getElementById('cardRed');
+      const cardWhiteEl = document.getElementById('cardWhite');
+      const statusRedEl = document.getElementById('statusRed');
+      const statusWhiteEl = document.getElementById('statusWhite');
+      const tugRedEl = document.getElementById('tugRed');
+      const tugWhiteEl = document.getElementById('tugWhite');
+      const totalClockEl = document.getElementById('totalClock');
+      const turnClockEl = document.getElementById('turnClock');
+      const passBannerEl = document.getElementById('passBanner');
+
+      const btnUndo = document.getElementById('btnUndo');
+      const btnHint = document.getElementById('btnHint');
+      const btnSound = document.getElementById('btnSound');
+      const btnRules = document.getElementById('btnRules');
+      const btnRestart = document.getElementById('btnRestart');
+
+      const winModal = document.getElementById('winModal');
+      const winEmoji = document.getElementById('winEmoji');
+      const winTitle = document.getElementById('winTitle');
+      const winSubtitle = document.getElementById('winSubtitle');
+      const finalRedEl = document.getElementById('finalRed');
+      const finalWhiteEl = document.getElementById('finalWhite');
+      const btnPlayAgain = document.getElementById('btnPlayAgain');
+
+      const restartModal = document.getElementById('restartModal');
+      const btnCancelRestart = document.getElementById('btnCancelRestart');
+      const btnConfirmRestart = document.getElementById('btnConfirmRestart');
+
+      const rulesModal = document.getElementById('rulesModal');
+      const btnCloseRules = document.getElementById('btnCloseRules');
+
+      const cellNodes = []; // 8x8 DOM 참조 배열
+
+      /* ========================================================================
+         Web Audio API 효과음 합성기 (플라스틱 타일 딸깍/뒤집기/승리 팡파레)
+         ======================================================================== */
+      const SoundFX = {
+        ctx: null,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        },
+        // 플라스틱 조각을 보드 홈에 놓는 소리
+        playPlace() {
+          if (!soundEnabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(110, now + 0.065);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.075);
+          } catch (e) {}
+        },
+        // 조각이 연쇄적으로 뒤집히는 소리
+        playFlip(stepIndex) {
+          if (!soundEnabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const baseFreq = 460 + Math.min(stepIndex, 10) * 42;
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, now + 0.055);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.065);
+          } catch (e) {}
+        },
+        // 패스 알림음
+        playPass() {
+          if (!soundEnabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            [330, 260].forEach((freq, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+              gain.gain.setValueAtTime(0.14, now + idx * 0.12);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.14);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(now + idx * 0.12);
+              osc.stop(now + idx * 0.12 + 0.15);
+            });
+          } catch (e) {}
+        },
+        // 승리 팡파레
+        playWin() {
+          if (!soundEnabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((freq, i) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              const start = now + i * 0.11;
+              osc.frequency.setValueAtTime(freq, start);
+              gain.gain.setValueAtTime(0.2, start);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+              osc.connect(gain);
+              gain.connect(this.ctx.destination);
+              osc.start(start);
+              osc.stop(start + 0.36);
+            });
+          } catch (e) {}
+        }
+      };
+
+      /* ========================================================================
+         폭죽(Confetti) 애니메이션
+         ======================================================================== */
+      const Confetti = {
+        canvas: document.getElementById('confettiCanvas'),
+        ctx: null,
+        particles: [],
+        animId: null,
+        start() {
+          this.ctx = this.canvas.getContext('2d');
+          this.resize();
+          this.particles = [];
+          const colors = ['#dc352e', '#f59e0b', '#3b82f6', '#10b981', '#ffffff', '#ec4899'];
+          for (let i = 0; i < 90; i++) {
+            this.particles.push({
+              x: Math.random() * this.canvas.width,
+              y: Math.random() * -this.canvas.height * 0.6,
+              w: 6 + Math.random() * 6,
+              h: 6 + Math.random() * 8,
+              color: colors[Math.floor(Math.random() * colors.length)],
+              vx: (Math.random() - 0.5) * 3.5,
+              vy: 2.5 + Math.random() * 3.5,
+              rot: Math.random() * Math.PI * 2,
+              vRot: (Math.random() - 0.5) * 0.2
+            });
+          }
+          this.loop();
+        },
+        resize() {
+          this.canvas.width = window.innerWidth;
+          this.canvas.height = window.innerHeight;
+        },
+        loop() {
+          if (!this.ctx) return;
+          this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+          let active = 0;
+          for (const p of this.particles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vRot;
+            if (p.y < this.canvas.height + 20) active++;
+            this.ctx.save();
+            this.ctx.translate(p.x, p.y);
+            this.ctx.rotate(p.rot);
+            this.ctx.fillStyle = p.color;
+            this.ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            this.ctx.restore();
+          }
+          if (active > 0) {
+            this.animId = requestAnimationFrame(() => this.loop());
+          } else {
+            this.stop();
+          }
+        },
+        stop() {
+          if (this.animId) cancelAnimationFrame(this.animId);
+          this.animId = null;
+          if (this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        }
+      };
+
+      /* ========================================================================
+         리버시 핵심 게임 로직
+         ======================================================================== */
+      function createInitialBoard() {
+        const b = Array.from({ length: 8 }, () => Array(8).fill(EMPTY));
+        // 중앙 4칸 대각선 배치 (하양/빨강)
+        b[3][3] = WHITE;
+        b[3][4] = RED;
+        b[4][3] = RED;
+        b[4][4] = WHITE;
+        return b;
+      }
+
+      function cloneBoard(b) {
+        return b.map(row => row.slice());
+      }
+
+      function getFlipsForMove(b, row, col, player) {
+        if (b[row][col] !== EMPTY) return [];
+        const opponent = player === RED ? WHITE : RED;
+        const flips = [];
+
+        for (const [dr, dc] of DIRECTIONS) {
+          let r = row + dr;
+          let c = col + dc;
+          const line = [];
+
+          while (r >= 0 && r < 8 && c >= 0 && c < 8 && b[r][c] === opponent) {
+            line.push({ r, c, dist: Math.max(Math.abs(r - row), Math.abs(c - col)) });
+            r += dr;
+            c += dc;
+          }
+
+          if (line.length > 0 && r >= 0 && r < 8 && c >= 0 && c < 8 && b[r][c] === player) {
+            flips.push(...line);
+          }
+        }
+        return flips;
+      }
+
+      function getValidMoves(b, player) {
+        const moves = new Map();
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const flips = getFlipsForMove(b, r, c, player);
+            if (flips.length > 0) {
+              moves.set(`${r},${c}`, flips);
+            }
+          }
+        }
+        return moves;
+      }
+
+      function countScores(b) {
+        let red = 0;
+        let white = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] === RED) red++;
+            else if (b[r][c] === WHITE) white++;
+          }
+        }
+        return { red, white };
+      }
+
+      /* ========================================================================
+         시계 관리
+         ======================================================================== */
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updateClockUI() {
+        totalClockEl.textContent = formatTime(totalSeconds);
+        turnClockEl.textContent = formatTime(turnSeconds);
+      }
+
+      function startClock() {
+        stopClock();
+        clockInterval = setInterval(() => {
+          if (!isGameOver) {
+            totalSeconds++;
+            turnSeconds++;
+            updateClockUI();
+          }
+        }, 1000);
+      }
+
+      function stopClock() {
+        if (clockInterval) {
+          clearInterval(clockInterval);
+          clockInterval = null;
+        }
+      }
+
+      /* ========================================================================
+         DOM 생성 및 렌더링 (3D 뒤집기 애니메이션 유지)
+         ======================================================================== */
+      function buildBoardDOM() {
+        boardGrid.innerHTML = '';
+        cellNodes.length = 0;
+        for (let r = 0; r < 8; r++) {
+          const rowNodes = [];
+          for (let c = 0; c < 8; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.dataset.r = r;
+            cell.dataset.c = c;
+            cell.setAttribute('role', 'gridcell');
+            cell.addEventListener('click', () => handleCellClick(r, c));
+            boardGrid.appendChild(cell);
+            rowNodes.push(cell);
+          }
+          cellNodes.push(rowNodes);
+        }
+      }
+
+      function createTileElement(color, dropIn) {
+        // 바깥쪽: 배치(드롭) 애니메이션 전용
+        const pieceDrop = document.createElement('div');
+        pieceDrop.className = 'piece-drop' + (dropIn ? ' drop-in' : '');
+
+        // 안쪽: 3D 뒤집기(rotateY) 전용 (초기 생성 시 transition 없이 즉시 올바른 면 표시)
+        const pieceInner = document.createElement('div');
+        pieceInner.className = 'piece-inner' + (color === WHITE ? ' is-white' : '');
+
+        const faceRed = document.createElement('div');
+        faceRed.className = 'tile-face face-red';
+        const faceWhite = document.createElement('div');
+        faceWhite.className = 'tile-face face-white';
+
+        pieceInner.appendChild(faceRed);
+        pieceInner.appendChild(faceWhite);
+        pieceDrop.appendChild(pieceInner);
+
+        // 초기 렌더링이 끝난 뒤에만 뒤집기 transition 활성화
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            pieceInner.classList.add('can-flip');
+          });
+        });
+
+        return pieceDrop;
+      }
+
+      // 전체 보드를 현재 상태에 맞춰 즉시 동기화 (초기화 / 무르기 시 사용)
+      function syncBoardFull() {
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const cell = cellNodes[r][c];
+            cell.innerHTML = '';
+            cell.classList.remove('last-move', 'valid-move');
+            if (board[r][c] !== EMPTY) {
+              cell.appendChild(createTileElement(board[r][c], false));
+            }
+          }
+        }
+        if (lastMove) {
+          cellNodes[lastMove.r][lastMove.c].classList.add('last-move');
+        }
+        updateHintsAndHUD();
+      }
+
+      function updateHintsAndHUD() {
+        // 기존 힌트 제거
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const cell = cellNodes[r][c];
+            cell.classList.remove('valid-move');
+            const oldHint = cell.querySelector('.hint-marker');
+            if (oldHint) oldHint.remove();
+          }
+        }
+
+        // 유효한 수 표시
+        if (!isGameOver && !isAnimating) {
+          const validMoves = getValidMoves(board, currentPlayer);
+          validMoves.forEach((flips, key) => {
+            const [r, c] = key.split(',').map(Number);
+            const cell = cellNodes[r][c];
+            cell.classList.add('valid-move');
+            if (hintsEnabled) {
+              const marker = document.createElement('div');
+              marker.className = 'hint-marker ' + (currentPlayer === RED ? 'hint-red' : 'hint-white');
+              marker.textContent = `+${flips.length}`;
+              cell.appendChild(marker);
+            }
+          });
+        }
+
+        // 점수 및 턴 표시 업데이트
+        const { red, white } = countScores(board);
+        scoreRedEl.textContent = red;
+        scoreWhiteEl.textContent = white;
+
+        const total = red + white || 1;
+        tugRedEl.style.width = `${(red / total) * 100}%`;
+        tugWhiteEl.style.width = `${(white / total) * 100}%`;
+
+        if (isGameOver) {
+          cardRedEl.className = 'player-card';
+          cardWhiteEl.className = 'player-card';
+          statusRedEl.textContent = red > white ? '승리!' : (red < white ? '패배' : '무승부');
+          statusWhiteEl.textContent = white > red ? '승리!' : (white < red ? '패배' : '무승부');
+        } else if (currentPlayer === RED) {
+          cardRedEl.className = 'player-card active-red';
+          cardWhiteEl.className = 'player-card inactive';
+          statusRedEl.textContent = '내 차례';
+          statusWhiteEl.textContent = '대기 중';
+        } else {
+          cardRedEl.className = 'player-card inactive';
+          cardWhiteEl.className = 'player-card active-white';
+          statusRedEl.textContent = '대기 중';
+          statusWhiteEl.textContent = '내 차례';
+        }
+
+        btnUndo.disabled = historyStack.length === 0 || isAnimating;
+      }
+
+      /* ========================================================================
+         수 두기 & 3D 연쇄 뒤집기 애니메이션
+         ======================================================================== */
+      function handleCellClick(r, c) {
+        if (isAnimating || isGameOver) return;
+
+        const flips = getFlipsForMove(board, r, c, currentPlayer);
+        if (flips.length === 0) return;
+
+        // 무르기를 위한 현재 상태 저장
+        historyStack.push({
+          board: cloneBoard(board),
+          currentPlayer,
+          lastMove: lastMove ? { ...lastMove } : null
+        });
+
+        isAnimating = true;
+        SoundFX.playPlace();
+
+        // 기존 마지막 수 하이라이트 제거
+        if (lastMove) {
+          cellNodes[lastMove.r][lastMove.c].classList.remove('last-move');
+        }
+
+        // 보드 데이터 업데이트
+        board[r][c] = currentPlayer;
+        lastMove = { r, c };
+
+        // 새 조각 배치 (drop-in 애니메이션)
+        const targetCell = cellNodes[r][c];
+        targetCell.innerHTML = '';
+        targetCell.appendChild(createTileElement(currentPlayer, true));
+        targetCell.classList.add('last-move');
+
+        // 힌트 즉시 숨김
+        updateHintsAndHUD();
+
+        // 거리순으로 정렬하여 물결처럼 연쇄 3D 뒤집기
+        flips.sort((a, b) => a.dist - b.dist);
+        let maxDelay = 0;
+
+        flips.forEach((pos, idx) => {
+          const delay = 110 + (pos.dist - 1) * 75;
+          if (delay > maxDelay) maxDelay = delay;
+          board[pos.r][pos.c] = currentPlayer;
+
+          setTimeout(() => {
+            const pieceInner = cellNodes[pos.r][pos.c].querySelector('.piece-inner');
+            if (pieceInner) {
+              pieceInner.classList.add('can-flip');
+              if (currentPlayer === WHITE) {
+                pieceInner.classList.add('is-white');
+              } else {
+                pieceInner.classList.remove('is-white');
+              }
+            }
+            SoundFX.playFlip(idx);
+          }, delay);
+        });
+
+        // 뒤집기 애니메이션 완료 후 다음 턴 처리
+        setTimeout(() => {
+          advanceTurn();
+        }, maxDelay + 340);
+      }
+
+      function showPassBanner(playerName) {
+        passBannerEl.textContent = `${playerName}은(는) 둘 곳이 없어 턴이 넘어갑니다!`;
+        passBannerEl.classList.add('show');
+        SoundFX.playPass();
+        setTimeout(() => {
+          passBannerEl.classList.remove('show');
+        }, 1700);
+      }
+
+      function advanceTurn() {
+        const nextPlayer = currentPlayer === RED ? WHITE : RED;
+        const nextMoves = getValidMoves(board, nextPlayer);
+
+        if (nextMoves.size > 0) {
+          currentPlayer = nextPlayer;
+          turnSeconds = 0;
+          updateClockUI();
+          isAnimating = false;
+          updateHintsAndHUD();
+          return;
+        }
+
+        // 다음 플레이어가 둘 곳이 없는 경우 -> 현재 플레이어가 계속 둘 수 있는지 확인
+        const currentMoves = getValidMoves(board, currentPlayer);
+        if (currentMoves.size > 0) {
+          const skippedName = nextPlayer === RED ? '빨강' : '하양';
+          showPassBanner(skippedName);
+          turnSeconds = 0;
+          updateClockUI();
+          isAnimating = false;
+          updateHintsAndHUD();
+          return;
+        }
+
+        // 양쪽 모두 둘 곳이 없음 -> 게임 종료
+        finishGame();
+      }
+
+      function finishGame() {
+        isGameOver = true;
+        isAnimating = false;
+        stopClock();
+        updateHintsAndHUD();
+
+        const { red, white } = countScores(board);
+        finalRedEl.textContent = red;
+        finalWhiteEl.textContent = white;
+
+        if (red > white) {
+          winEmoji.textContent = '🏆';
+          winTitle.textContent = '빨강 승리!';
+          winTitle.style.color = '#dc352e';
+          winSubtitle.textContent = `빨강이 ${red - white}점 차이로 승리했습니다!`;
+        } else if (white > red) {
+          winEmoji.textContent = '🏆';
+          winTitle.textContent = '하양 승리!';
+          winTitle.style.color = '#334155';
+          winSubtitle.textContent = `하양이 ${white - red}점 차이로 승리했습니다!`;
+        } else {
+          winEmoji.textContent = '🤝';
+          winTitle.textContent = '무승부!';
+          winTitle.style.color = '#0f172a';
+          winSubtitle.textContent = '막상막하의 멋진 대결이었습니다!';
+        }
+
+        SoundFX.playWin();
+        setTimeout(() => {
+          winModal.classList.add('open');
+          Confetti.start();
+        }, 280);
+      }
+
+      /* ========================================================================
+         게임 초기화 & 컨트롤 이벤트
+         ======================================================================== */
+      function resetGame() {
+        Confetti.stop();
+        winModal.classList.remove('open');
+        restartModal.classList.remove('open');
+        passBannerEl.classList.remove('show');
+
+        board = createInitialBoard();
+        currentPlayer = RED;
+        historyStack = [];
+        lastMove = null;
+        isAnimating = false;
+        isGameOver = false;
+        totalSeconds = 0;
+        turnSeconds = 0;
+
+        updateClockUI();
+        startClock();
+        syncBoardFull();
+      }
+
+      // 무르기
+      btnUndo.addEventListener('click', () => {
+        if (historyStack.length === 0 || isAnimating) return;
+        const prev = historyStack.pop();
+        board = prev.board;
+        currentPlayer = prev.currentPlayer;
+        lastMove = prev.lastMove;
+        isGameOver = false;
+        turnSeconds = 0;
+        updateClockUI();
+        startClock();
+        winModal.classList.remove('open');
+        Confetti.stop();
+        SoundFX.playPlace();
+        syncBoardFull();
+      });
+
+      // 힌트 토글
+      btnHint.addEventListener('click', () => {
+        hintsEnabled = !hintsEnabled;
+        btnHint.classList.toggle('active-toggle', hintsEnabled);
+        updateHintsAndHUD();
+      });
+
+      // 소리 토글
+      btnSound.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        btnSound.classList.toggle('active-toggle', soundEnabled);
+        btnSound.querySelector('.ctrl-icon').textContent = soundEnabled ? '🔊' : '🔇';
+        if (soundEnabled) SoundFX.playPlace();
+      });
+
+      // 규칙 모달
+      btnRules.addEventListener('click', () => rulesModal.classList.add('open'));
+      btnCloseRules.addEventListener('click', () => rulesModal.classList.remove('open'));
+      rulesModal.addEventListener('click', (e) => {
+        if (e.target === rulesModal) rulesModal.classList.remove('open');
+      });
+
+      // 새 게임 확인 모달
+      btnRestart.addEventListener('click', () => restartModal.classList.add('open'));
+      btnCancelRestart.addEventListener('click', () => restartModal.classList.remove('open'));
+      btnConfirmRestart.addEventListener('click', resetGame);
+      restartModal.addEventListener('click', (e) => {
+        if (e.target === restartModal) restartModal.classList.remove('open');
+      });
+
+      // 승리 모달 다시 하기
+      btnPlayAgain.addEventListener('click', resetGame);
+
+      // 화면 크기 변경 시 폭죽 캔버스 리사이즈
+      window.addEventListener('resize', () => Confetti.resize());
+
+      // 게임 시작
+      window.addEventListener('DOMContentLoaded', () => {
+        buildBoardDOM();
+        resetGame();
+      });
+    })();
+  </script>
+</body>
+</html>
