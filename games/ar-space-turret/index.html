@@ -67,6 +67,8 @@
       height: 100%;
       z-index: 2;
       display: block;
+      transform: translateZ(0);
+      will-change: transform;
     }
 
     /* 콕핏 곡면 바이저 비네트 & 데미지 피격 플래시 */
@@ -1515,7 +1517,7 @@
          3. Three.js 렌더러 + ACESFilmicToneMapping + PMREM 환경맵
          ====================================================================== */
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 240);
+      const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.3, 180);
       camera.position.set(0, 0, 0);
       scene.add(camera); // 1인칭 터렛 포신이 카메라에 붙어 렌더링되도록 씬에 추가
 
@@ -1668,6 +1670,13 @@
 
       const matCanopy = new THREE.MeshStandardMaterial({ color: 0x091324, metalness: 0.95, roughness: 0.08 });
       const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.35 });
+      const matScoutHull = new THREE.MeshStandardMaterial({ map: texScout.albedo, bumpMap: texScout.bump, bumpScale: 0.04, metalness: 0.84, roughness: 0.26 });
+      const matSaucerHull = new THREE.MeshStandardMaterial({ map: texSaucer.albedo, bumpMap: texSaucer.bump, bumpScale: 0.04, metalness: 0.88, roughness: 0.18 });
+      const matOrbiterHull = new THREE.MeshStandardMaterial({ map: texOrbiter.albedo, bumpMap: texOrbiter.bump, bumpScale: 0.04, metalness: 0.86, roughness: 0.22 });
+      const matStrikerHull = new THREE.MeshStandardMaterial({ map: texStriker.albedo, bumpMap: texStriker.bump, bumpScale: 0.05, metalness: 0.8, roughness: 0.32 });
+      const matCorvetteHull = new THREE.MeshStandardMaterial({ map: texCorvette.albedo, bumpMap: texCorvette.bump, bumpScale: 0.055, metalness: 0.84, roughness: 0.27 });
+      const matCruiserHull = new THREE.MeshStandardMaterial({ map: texCruiser.albedo, bumpMap: texCruiser.bump, bumpScale: 0.06, metalness: 0.82, roughness: 0.28 });
+      const matBossHull = new THREE.MeshStandardMaterial({ map: texBoss.albedo, bumpMap: texBoss.bump, bumpScale: 0.08, metalness: 0.86, roughness: 0.24 });
 
       const glowCyan = createGlowTexture('#ffffff', 'rgba(34,211,238,0.85)', 'rgba(6,182,212,0.18)');
       const glowEmerald = createGlowTexture('#ffffff', 'rgba(52,211,153,0.9)', 'rgba(16,185,129,0.2)');
@@ -1822,10 +1831,7 @@
 
         if (tier === 'interceptor') {
           // 1) 바이퍼 인터셉터 (가벼운 제트기): 날렵한 침형 동체 + 후퇴 델타익 + 윙렛 + 쌍발 엔진 + 항법등
-          const hullMat = new THREE.MeshStandardMaterial({
-            map: texScout.albedo, bumpMap: texScout.bump, bumpScale: 0.04,
-            metalness: 0.84, roughness: 0.26
-          });
+          const hullMat = matScoutHull;
           const nose = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.3, 6), hullMat);
           nose.rotation.x = Math.PI / 2;
           nose.position.z = 0.55;
@@ -1855,7 +1861,7 @@
             // 항법등 (좌: 빨강, 우: 초록)
             const strobe = new THREE.Mesh(
               new THREE.SphereGeometry(0.07, 6, 6),
-              new THREE.MeshBasicMaterial({ color: s < 0 ? 0xf43f5e : 0x34d399 })
+              new THREE.MeshBasicMaterial({ color: s < 0 ? 0xf43f5e : 0x34d399, transparent: true, opacity: 1 })
             );
             strobe.position.set(s * 1.66, 0.32, -0.7);
             animParts.strobes.push(strobe);
@@ -1875,13 +1881,10 @@
           root.add(nose, body, canopy);
         } else if (tier === 'saucer') {
           // 2) 에메랄드 UFO (동그란 비행접시): 원반 동체 + 투명 유리 돔 + 회전 외곽 림 라이트 + 하부 빔
-          const hullMat = new THREE.MeshStandardMaterial({
-            map: texSaucer.albedo, bumpMap: texSaucer.bump, bumpScale: 0.04,
-            metalness: 0.88, roughness: 0.18
-          });
+          const hullMat = matSaucerHull;
           const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.85, 0.36, 24), hullMat);
-          const lowerDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.05, 0.32, 24), hullMat);
-          lowerDisc.position.y = -0.3;
+          const lowerDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 1.05, 0.32, 24), hullMat);
+          lowerDisc.position.y = -0.34;
 
           const dome = new THREE.Mesh(
             new THREE.SphereGeometry(0.92, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
@@ -1890,32 +1893,30 @@
               metalness: 0.3, roughness: 0.1, transparent: true, opacity: 0.86
             })
           );
-          dome.position.y = 0.14;
+          dome.position.y = 0.18;
 
           const rimSpinner = new THREE.Group();
+          rimSpinner.userData.spinAxis = 'y';
           for (let i = 0; i < 8; i++) {
             const ang = (i / 8) * Math.PI * 2;
             const bulb = new THREE.Mesh(
               new THREE.SphereGeometry(0.11, 8, 8),
-              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x34d399 : 0xfef08a })
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x34d399 : 0xfef08a, transparent: true, opacity: 1 })
             );
-            bulb.position.set(Math.cos(ang) * 1.78, -0.08, Math.sin(ang) * 1.78);
+            bulb.position.set(Math.cos(ang) * 1.86, -0.08, Math.sin(ang) * 1.86);
             rimSpinner.add(bulb);
             if (i % 2 === 0) animParts.strobes.push(bulb);
           }
           animParts.spinners.push(rimSpinner);
 
           const beamCore = makeGlowSprite(glowEmerald, 1.65);
-          beamCore.position.set(0, -0.62, 0);
+          beamCore.position.set(0, -0.68, 0);
           animParts.engines.push(beamCore);
 
           root.add(disc, lowerDisc, dome, rimSpinner, beamCore);
         } else if (tier === 'orbiter') {
           // 3) 오비터 드론 (구체형 우주선): 금속 구체 코어 + 교차 회전 자이로 링 + 전면 삼발 레이저 노즐
-          const hullMat = new THREE.MeshStandardMaterial({
-            map: texOrbiter.albedo, bumpMap: texOrbiter.bump, bumpScale: 0.04,
-            metalness: 0.86, roughness: 0.22
-          });
+          const hullMat = matOrbiterHull;
           const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 14), hullMat);
           const eye = new THREE.Mesh(
             new THREE.SphereGeometry(0.34, 12, 10),
@@ -1949,10 +1950,7 @@
           root.add(coreSphere, eye, ringA, ringB, flame);
         } else if (tier === 'striker') {
           // 4) 스트라이커 강습기: 쌍동선 장갑 동체 + 인테이크 + 미사일 랙 + 이온 스러스터
-          const hullMat = new THREE.MeshStandardMaterial({
-            map: texStriker.albedo, bumpMap: texStriker.bump, bumpScale: 0.05,
-            metalness: 0.8, roughness: 0.32
-          });
+          const hullMat = matStrikerHull;
           const conduitMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
 
           const centerHub = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.52, 1.8), hullMat);
@@ -1990,10 +1988,7 @@
           root.add(centerHub, canopy);
         } else if (tier === 'corvette') {
           // 5) 쐐기 구축함 (전투 함선 모양): 날카로운 삼각 쐐기 장갑 + 계단식 함교 + 상부 포탑 + 청색 네온
-          const hullMat = new THREE.MeshStandardMaterial({
-            map: texCorvette.albedo, bumpMap: texCorvette.bump, bumpScale: 0.055,
-            metalness: 0.84, roughness: 0.27
-          });
+          const hullMat = matCorvetteHull;
           const neonMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa });
 
           const wedge = new THREE.Mesh(new THREE.ConeGeometry(1.85, 4.4, 3), hullMat);
@@ -2022,10 +2017,7 @@
           root.add(wedge, deck, turret, barrel);
         } else if (tier === 'cruiser') {
           // 6) 헤비 크루저 프리깃 (대형 함선): 다층 장갑 선체 + 함교 + 회전 레이더 접시 + 쿼드 엔진
-          const hullMat = new THREE.MeshStandardMaterial({
-            map: texCruiser.albedo, bumpMap: texCruiser.bump, bumpScale: 0.06,
-            metalness: 0.82, roughness: 0.28
-          });
+          const hullMat = matCruiserHull;
           const mainHull = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.95, 3.9), hullMat);
           const prow = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.5, 4), hullMat);
           prow.rotation.x = Math.PI / 2;
@@ -2041,6 +2033,7 @@
           const dish = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 6, 16), new THREE.MeshBasicMaterial({ color: 0xc084fc }));
           dish.rotation.x = Math.PI / 2;
           dish.position.set(0, 1.32, -0.4);
+          dish.userData.spinAxis = "z";
           animParts.spinners.push(dish);
 
           // 좌우 장갑 리브 & 원자로 벤트 & 쿼드 엔진
@@ -2062,10 +2055,7 @@
           root.add(mainHull, prow, bridge, bridgeGlass, dish);
         } else {
           // 7) 드레드노트 보스 전함: 초대형 계층 장갑 + 크림슨 에너지 도관 + 회전 쉴드 링 + 다중 엔진
-          const hullMat = new THREE.MeshStandardMaterial({
-            map: texBoss.albedo, bumpMap: texBoss.bump, bumpScale: 0.08,
-            metalness: 0.86, roughness: 0.24
-          });
+          const hullMat = matBossHull;
           const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
 
           const coreHull = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.35, 5.4), hullMat);
@@ -2955,7 +2945,11 @@
         }
       }
 
+      let lastOverlayUpdateMs = 0;
       function updateOffscreenArrows() {
+        const nowMs = performance.now();
+        if (nowMs - lastOverlayUpdateMs < 85) return;
+        lastOverlayUpdateMs = nowMs;
         edgeIndicators.innerHTML = '';
         coreBeaconLayer.innerHTML = '';
         const W = window.innerWidth, H = window.innerHeight;
@@ -3104,24 +3098,35 @@
               : (e.tier === 'striker' ? 1.4
               : (e.tier === 'corvette' ? 0.8 : 0.4))));
             const weave = Math.sin(e.phase) * weaveAmp;
-            const sideVec = new THREE.Vector3(-toP.z, 0, toP.x).normalize();
-            e.mesh.position.addScaledVector(sideVec, weave * dt);
+            const sideVec = new THREE.Vector3(-toP.z, 0, toP.x);
+            if (sideVec.lengthSq() > 0.0001) {
+              sideVec.normalize();
+              e.mesh.position.addScaledVector(sideVec, weave * dt);
+            }
             if (e.tier === 'saucer') {
-              e.mesh.position.y += Math.cos(e.phase * 1.4) * dt * 1.1;
+              e.mesh.position.y += Math.cos(e.phase * 1.4) * dt * 0.9;
             }
             e.mesh.lookAt(0, 0, 0);
-            const bankAmp = e.tier === 'interceptor' ? 0.45 : (e.tier === 'saucer' ? 0.16 : (e.tier === 'orbiter' ? 0.28 : 0.2));
+            const bankAmp = e.tier === 'interceptor' ? 0.38 : (e.tier === 'saucer' ? 0.12 : (e.tier === 'orbiter' ? 0.22 : 0.16));
             e.mesh.rotateZ(Math.cos(e.phase) * bankAmp);
 
-            // 엔진 글로우 펄스 & 센서 회전
+            // 엔진 글로우 펄스 & 센서 회전 (부드러운 전환으로 번쩍임 제거)
             const ap = e.mesh.userData.animParts;
             if (ap) {
               ap.engines.forEach(fl => {
-                const s = (e.tier === 'boss' ? 1.85 : 1.05) + Math.sin(nowSec * 24 + e.phase) * 0.18;
+                const base = e.tier === 'boss' ? 1.85 : (e.tier === 'saucer' ? 1.55 : 1.05);
+                const s = base + Math.sin(nowSec * 9 + e.phase) * 0.08;
                 fl.scale.set(s, s, 1);
               });
-              ap.spinners.forEach(sp => { sp.rotation.z += dt * 2.2; });
-              ap.strobes.forEach(st => { st.visible = Math.sin(nowSec * 10 + e.phase) > 0; });
+              ap.spinners.forEach(sp => {
+                if (sp.userData && sp.userData.spinAxis === 'y') sp.rotation.y += dt * 1.8;
+                else sp.rotation.z += dt * 1.9;
+              });
+              const strobeAlpha = 0.48 + 0.52 * (0.5 + 0.5 * Math.sin(nowSec * 4.5 + e.phase));
+              ap.strobes.forEach(st => {
+                if (st.material && st.material.transparent) st.material.opacity = strobeAlpha;
+                else st.visible = true;
+              });
             }
 
             // 보스 50% 이하 손상 스파크
