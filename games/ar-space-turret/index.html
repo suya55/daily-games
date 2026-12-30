@@ -80,7 +80,8 @@
       inset: 0;
       pointer-events: none;
       z-index: 8;
-      background: radial-gradient(circle at 50% 50%, transparent 62%, rgba(2, 8, 18, 0.52) 100%);
+      background: radial-gradient(circle at 50% 50%, transparent 58%, var(--visor-tint, rgba(2, 8, 18, 0.56)) 100%);
+      transition: background 0.5s ease;
     }
     .visor-bracket {
       position: fixed;
@@ -88,14 +89,33 @@
       pointer-events: none;
       z-index: 9;
       border-radius: 26px;
-      border: 1px solid rgba(56, 189, 248, 0.16);
+      border: 1.5px solid var(--frame-border, rgba(56, 189, 248, 0.25));
+      box-shadow: inset 0 0 28px var(--frame-glow, rgba(56, 189, 248, 0.14));
+      transition: border-color 0.45s ease, box-shadow 0.45s ease;
     }
     .visor-corner {
       position: absolute;
-      width: 30px;
-      height: 30px;
-      border-color: rgba(34, 211, 238, 0.72);
+      width: 34px;
+      height: 34px;
+      border-color: var(--frame-accent, rgba(34, 211, 238, 0.85));
       border-style: solid;
+      filter: drop-shadow(0 0 6px var(--frame-glow, rgba(56, 189, 248, 0.55)));
+      transition: border-color 0.45s ease, filter 0.45s ease;
+    }
+    .core-beacon.boss {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.96), rgba(249, 115, 22, 0.96));
+      box-shadow: 0 0 22px rgba(244, 63, 94, 0.95);
+      color: #fff;
+      border-color: #fde047;
+      font-size: 0.78rem;
+    }
+    .edge-arrow.boss-urgent {
+      border-left-width: 13px;
+      border-right-width: 13px;
+      border-bottom-width: 24px;
+      border-bottom-color: #f43f5e;
+      filter: drop-shadow(0 0 14px rgba(244, 63, 94, 1));
+      animation: coreArrowPulse 0.55s ease-in-out infinite alternate;
     }
     .vc-tl { top: -1px; left: -1px; border-width: 2.5px 0 0 2.5px; border-radius: 18px 0 0 0; }
     .vc-tr { top: -1px; right: -1px; border-width: 2.5px 2.5px 0 0; border-radius: 0 18px 0 0; }
@@ -2121,18 +2141,18 @@
          6. 스테이지별 테마(공간/적군/무기) + 1인칭 6종 무기 시스템
          ====================================================================== */
       const STAGE_THEMES = {
-        1:  { env: 'space',    bg: 0x050b1a, fog: 0x08132a, ground: null,     enemy: 'number',  weapon: 'gun',   weaponName: '숫자 레이저건', label: '네온 숫자 우주' },
-        2:  { env: 'desert',   bg: 0x3b1d12, fog: 0x5c2b16, ground: 0xb45309, enemy: 'number',  weapon: 'gun',   weaponName: '사막 블래스터', label: '노을 숫자 사막' },
-        3:  { env: 'sky',      bg: 0x0ea5e9, fog: 0x7dd3fc, ground: 0xe0f2fe, enemy: 'number',  weapon: 'bow',   weaponName: '하늘 에너지 활', label: '구름 하늘 왕국' },
-        4:  { env: 'ice',      bg: 0x0c2d48, fog: 0x1e6091, ground: 0xbae6fd, enemy: 'number',  weapon: 'spear', weaponName: '빙하 아이스 창', label: '빙하 크리스탈 동굴' },
-        5:  { env: 'forest',   bg: 0x0f2e1f, fog: 0x1b4d34, ground: 0x15803d, enemy: 'alpha',   weapon: 'magic', weaponName: '마법 지팡이',   label: '초록 영어 숲' },
-        6:  { env: 'magic',    bg: 0x1e103d, fog: 0x3b1c73, ground: 0x4c1d95, enemy: 'alpha',   weapon: 'magic', weaponName: '대마법사 완드', label: '보라 마법 성채' },
-        7:  { env: 'bamboo',   bg: 0x0b2a22, fog: 0x134e3e, ground: 0x0f766e, enemy: 'hangul',  weapon: 'sword', weaponName: '빛의 검',       label: '신비한 대나무 숲' },
-        8:  { env: 'autumn',   bg: 0x3a1c0b, fog: 0x6b3410, ground: 0xd97706, enemy: 'hangul',  weapon: 'sword', weaponName: '화룡 검',       label: '황금 가을 언덕' },
-        9:  { env: 'scifi',    bg: 0x030712, fog: 0x0b1630, ground: null,     enemy: 'robot',   weapon: 'gun',   weaponName: '플라즈마 총',   label: 'SF 과학 우주 기지' },
-        10: { env: 'jungle',   bg: 0x08291d, fog: 0x0f4c36, ground: 0x166534, enemy: 'monster', weapon: 'club',  weaponName: '원시 돌둔기',   label: '자연 몬스터 정글' },
-        11: { env: 'ocean',    bg: 0x083344, fog: 0x0e7490, ground: 0x0284c7, enemy: 'sky',     weapon: 'bow',   weaponName: '바람의 활',     label: '푸른 바다·하늘' },
-        12: { env: 'lava',     bg: 0x2a0808, fog: 0x5c1111, ground: 0x991b1b, enemy: 'lava',    weapon: 'sword', weaponName: '전설의 성검',   label: '화염 용암 왕궁' }
+        1:  { env: 'space',  bg: 0x050b1a, fog: 0x08132a, ground: null,     enemy: 'number',  weapon: 'gun',   weaponName: '숫자 레이저건', label: '네온 숫자 우주', frameAccent: '#22d3ee', frameBorder: 'rgba(34,211,238,0.42)', frameGlow: 'rgba(34,211,238,0.22)', visorTint: 'rgba(4,16,38,0.62)' },
+        2:  { env: 'desert', bg: 0x3b1d12, fog: 0x5c2b16, ground: 0xb45309, enemy: 'number',  weapon: 'gun',   weaponName: '사막 블래스터', label: '노을 숫자 사막', frameAccent: '#fbbf24', frameBorder: 'rgba(251,191,36,0.46)', frameGlow: 'rgba(245,158,11,0.25)', visorTint: 'rgba(69,26,3,0.58)' },
+        3:  { env: 'sky',    bg: 0x0ea5e9, fog: 0x7dd3fc, ground: 0xe0f2fe, enemy: 'number',  weapon: 'bow',   weaponName: '하늘 에너지 활', label: '구름 하늘 왕국', frameAccent: '#e0f2fe', frameBorder: 'rgba(186,230,253,0.62)', frameGlow: 'rgba(125,211,252,0.3)', visorTint: 'rgba(3,105,161,0.42)' },
+        4:  { env: 'ice',    bg: 0x0c2d48, fog: 0x1e6091, ground: 0xbae6fd, enemy: 'number',  weapon: 'spear', weaponName: '빙하 아이스 창', label: '빙하 크리스탈 동굴', frameAccent: '#67e8f9', frameBorder: 'rgba(103,232,249,0.58)', frameGlow: 'rgba(103,232,249,0.3)', visorTint: 'rgba(8,47,73,0.58)' },
+        5:  { env: 'forest', bg: 0x0f2e1f, fog: 0x1b4d34, ground: 0x15803d, enemy: 'alpha',   weapon: 'magic', weaponName: '마법 지팡이',   label: '초록 영어 숲', frameAccent: '#4ade80', frameBorder: 'rgba(74,222,128,0.48)', frameGlow: 'rgba(34,197,94,0.25)', visorTint: 'rgba(5,46,22,0.58)' },
+        6:  { env: 'magic',  bg: 0x1e103d, fog: 0x3b1c73, ground: 0x4c1d95, enemy: 'alpha',   weapon: 'magic', weaponName: '대마법사 완드', label: '보라 마법 성채', frameAccent: '#c084fc', frameBorder: 'rgba(192,132,252,0.52)', frameGlow: 'rgba(168,85,247,0.3)', visorTint: 'rgba(46,16,101,0.62)' },
+        7:  { env: 'bamboo', bg: 0x0b2a22, fog: 0x134e3e, ground: 0x0f766e, enemy: 'hangul',  weapon: 'sword', weaponName: '빛의 검',       label: '신비한 대나무 숲', frameAccent: '#2dd4bf', frameBorder: 'rgba(45,212,191,0.48)', frameGlow: 'rgba(20,184,166,0.26)', visorTint: 'rgba(4,47,46,0.6)' },
+        8:  { env: 'autumn', bg: 0x3a1c0b, fog: 0x6b3410, ground: 0xd97706, enemy: 'hangul',  weapon: 'sword', weaponName: '화룡 검',       label: '황금 가을 언덕', frameAccent: '#fb923c', frameBorder: 'rgba(251,146,60,0.52)', frameGlow: 'rgba(234,88,12,0.28)', visorTint: 'rgba(67,20,7,0.6)' },
+        9:  { env: 'scifi',  bg: 0x030712, fog: 0x0b1630, ground: null,     enemy: 'robot',   weapon: 'gun',   weaponName: '플라즈마 총',   label: 'SF 과학 우주 기지', frameAccent: '#38bdf8', frameBorder: 'rgba(56,189,248,0.55)', frameGlow: 'rgba(14,165,233,0.32)', visorTint: 'rgba(2,6,23,0.68)' },
+        10: { env: 'jungle', bg: 0x08291d, fog: 0x0f4c36, ground: 0x166534, enemy: 'monster', weapon: 'club',  weaponName: '원시 돌둔기',   label: '자연 몬스터 정글', frameAccent: '#a3e635', frameBorder: 'rgba(163,230,53,0.48)', frameGlow: 'rgba(132,204,22,0.25)', visorTint: 'rgba(20,83,45,0.58)' },
+        11: { env: 'ocean',  bg: 0x083344, fog: 0x0e7490, ground: 0x0284c7, enemy: 'sky',     weapon: 'bow',   weaponName: '바람의 활',     label: '푸른 바다·하늘', frameAccent: '#38bdf8', frameBorder: 'rgba(56,189,248,0.54)', frameGlow: 'rgba(6,182,212,0.3)', visorTint: 'rgba(8,51,68,0.56)' },
+        12: { env: 'lava',   bg: 0x2a0808, fog: 0x5c1111, ground: 0x991b1b, enemy: 'lava',    weapon: 'sword', weaponName: '전설의 성검',   label: '화염 용암 왕궁', frameAccent: '#f43f5e', frameBorder: 'rgba(244,63,94,0.58)', frameGlow: 'rgba(225,29,72,0.36)', visorTint: 'rgba(69,10,10,0.68)' }
       };
 
       const envGroundMesh = new THREE.Mesh(
@@ -2162,6 +2182,12 @@
         } else {
           envGroundMesh.visible = false;
         }
+        const rs = document.documentElement.style;
+        rs.setProperty('--frame-accent', th.frameAccent || '#22d3ee');
+        rs.setProperty('--frame-border', th.frameBorder || 'rgba(56,189,248,0.25)');
+        rs.setProperty('--frame-glow', th.frameGlow || 'rgba(56,189,248,0.16)');
+        rs.setProperty('--visor-tint', th.visorTint || 'rgba(2,8,18,0.54)');
+        rs.setProperty('--glass-border', th.frameBorder || 'rgba(56,189,248,0.34)');
         applyWeaponVisualTheme(th.weapon);
       }
 
@@ -3452,7 +3478,27 @@
         { g: 5, q: 'hospital', a: '병원', o: ['우체국', '경찰서', '은행'] },
         { g: 5, q: 'breakfast', a: '아침밥', o: ['점심', '저녁', '간식'] },
         { g: 6, q: 'afternoon', a: '오후', o: ['오전', '새벽', '자정'] },
-        { g: 6, q: 'neighbor', a: '이웃', o: ['사촌', '선배', '기자'] }
+        { g: 6, q: 'neighbor', a: '이웃', o: ['사촌', '선배', '기자'] },
+        {"g":3,"q":"cat","a":"고양이","o":["강아지","토끼","곰"]},
+        {"g":3,"q":"sun","a":"태양","o":["달","별","구름"]},
+        {"g":3,"q":"book","a":"책","o":["공책","가방","필통"]},
+        {"g":3,"q":"star","a":"별","o":["해","비","눈"]},
+        {"g":3,"q":"bread","a":"빵","o":["쌀","사과","과자"]},
+        {"g":3,"q":"chair","a":"의자","o":["책상","문","창문"]},
+        {"g":3,"q":"green","a":"초록색","o":["보라색","주황색","갈색"]},
+        {"g":3,"q":"fish","a":"물고기","o":["새","개구리","거북이"]},
+        {"g":4,"q":"winter","a":"겨울","o":["봄","여름","가을"]},
+        {"g":4,"q":"garden","a":"정원","o":["도로","지붕","창고"]},
+        {"g":4,"q":"flower","a":"꽃","o":["뿌리","가지","열매"]},
+        {"g":4,"q":"sister","a":"언니/여동생","o":["오빠","삼촌","할머니"]},
+        {"g":4,"q":"doctor","a":"의사","o":["요리사","가수","선수"]},
+        {"g":4,"q":"hungry","a":"배고픈","o":["목마른","졸린","신난"]},
+        {"g":5,"q":"station","a":"역(정거장)","o":["항구","공원","시장"]},
+        {"g":5,"q":"airplane","a":"비행기","o":["기차","자전거","배"]},
+        {"g":5,"q":"weekend","a":"주말","o":["평일","어제","내일"]},
+        {"g":6,"q":"restaurant","a":"식당","o":["약국","서점","우체국"]},
+        {"g":6,"q":"vacation","a":"방학/휴가","o":["시험","수업","발표"]},
+        {"g":6,"q":"schedule","a":"일정표","o":["지도","메뉴판","사전"]}
       ];
 
       const ENG_ADV = [
@@ -3475,7 +3521,27 @@
         { g: 6, q: 'challenge', a: '도전', o: ['휴식', '실패', '규칙'] },
         { g: 6, q: 'discover', a: '발견하다', o: ['숨기다', '그리다', '포기하다'] },
         { g: 6, q: 'celebrate', a: '축하하다', o: ['사과하다', '기다리다', '걱정하다'] },
-        { g: 6, q: 'volunteer', a: '자원봉사자', o: ['운전사', '요리사', '기자'] }
+        { g: 6, q: 'volunteer', a: '자원봉사자', o: ['운전사', '요리사', '기자'] },
+        {"g":3,"q":"cloud","a":"구름","o":["번개","바람","무지개"]},
+        {"g":3,"q":"dream","a":"꿈","o":["잠","이야기","노래"]},
+        {"g":3,"q":"river","a":"강","o":["산","숲","들판"]},
+        {"g":3,"q":"smile","a":"미소 짓다","o":["울다","뛰다","잠자다"]},
+        {"g":4,"q":"forest","a":"숲","o":["사막","빙하","동굴"]},
+        {"g":4,"q":"shadow","a":"그림자","o":["빛","거울","소음"]},
+        {"g":4,"q":"island","a":"섬","o":["육지","다리","계곡"]},
+        {"g":4,"q":"pocket","a":"주머니","o":["모자","양말","단추"]},
+        {"g":4,"q":"strong","a":"튼튼한/강한","o":["약한","느린","작은"]},
+        {"g":5,"q":"believe","a":"믿다","o":["의심하다","버리다","묻다"]},
+        {"g":5,"q":"respect","a":"존중하다","o":["놀리다","다투다","숨기다"]},
+        {"g":5,"q":"science","a":"과학","o":["체육","역사","도덕"]},
+        {"g":5,"q":"energy","a":"에너지","o":["무게","냄새","색깔"]},
+        {"g":5,"q":"country","a":"나라","o":["도시","마을","지구"]},
+        {"g":6,"q":"courage","a":"용기","o":["두려움","질투","비밀"]},
+        {"g":6,"q":"recycle","a":"재활용하다","o":["버리다","부수다","오염시키다"]},
+        {"g":6,"q":"imagine","a":"상상하다","o":["계산하다","지우다","닫다"]},
+        {"g":6,"q":"treasure","a":"보물","o":["쓰레기","바위","나뭇잎"]},
+        {"g":6,"q":"harmony","a":"조화","o":["갈등","경쟁","고독"]},
+        {"g":6,"q":"improve","a":"향상시키다","o":["포기하다","망치다","멈추다"]}
       ];
 
       const KOR_BANK = [
@@ -3496,7 +3562,25 @@
         { g: 6, q: '맞춤법이 바른 말은?', a: '부딪혔다', o: ['부딪쳤다', '부디쳤다', '부디혔다'] },
         { g: 6, q: '‘동문서답’의 뜻은?', a: '엉뚱한 대답을 함', o: ['문을 열어 둠', '서로 양보함', '아주 기뻐함'] },
         { g: 6, q: '맞춤법이 바른 말은?', a: '바라건대', o: ['바래건대', '바람건대', '바라건데'] },
-        { g: 6, q: '‘유비무환’의 뜻은?', a: '미리 준비하면 걱정 없음', o: ['친구와 다툼', '게으르면 복이 옴', '돈을 많이 모음'] }
+        { g: 6, q: '‘유비무환’의 뜻은?', a: '미리 준비하면 걱정 없음', o: ['친구와 다툼', '게으르면 복이 옴', '돈을 많이 모음'] },
+        {"g":3,"q":"‘높다’의 반대말은?","a":"낮다","o":["길다","크다","깊다"]},
+        {"g":3,"q":"‘빠르다’의 반대말은?","a":"느리다","o":["가볍다","넓다","춥다"]},
+        {"g":3,"q":"맞춤법이 바른 말은?","a":"깨끗이","o":["깨끗히","깨끄시","깨끝이"]},
+        {"g":3,"q":"맞춤법이 바른 말은?","a":"일찍이","o":["일찍히","일찌기","일찍에"]},
+        {"g":3,"q":"‘웃다’의 반대말은?","a":"울다","o":["뛰다","놀다","서다"]},
+        {"g":4,"q":"맞춤법이 바른 말은?","a":"굳이","o":["구지","구이","굳히"]},
+        {"g":4,"q":"맞춤법이 바른 말은?","a":"다행히","o":["다행이","다행시","다행기"]},
+        {"g":4,"q":"맞춤법이 바른 말은?","a":"병이 낫다","o":["병이 낮다","병이 낳다","병이 낯다"]},
+        {"g":4,"q":"‘성공’의 반대말은?","a":"실패","o":["노력","기쁨","희망"]},
+        {"g":5,"q":"맞춤법이 바른 말은?","a":"웬일","o":["왠일","웬닐","왜일"]},
+        {"g":5,"q":"맞춤법이 바른 말은?","a":"들러서","o":["들려서","들르어서","들어져서"]},
+        {"g":5,"q":"‘작심삼일’의 뜻은?","a":"결심이 사흘만 감","o":["삼일 동안 잠","세 명이 힘을 합침","사흘을 굶음"]},
+        {"g":5,"q":"‘백발백중’의 뜻은?","a":"백 번 쏘아 다 맞힘","o":["머리가 하얗게 셈","모두 놓침","빨리 달아남"]},
+        {"g":6,"q":"맞춤법이 바른 말은?","a":"바래다(색이)","o":["바레다(색이)","바라다(색이)","바래다주다"]},
+        {"g":6,"q":"‘금상첨화’의 뜻은?","a":"좋은 일에 더 좋은 일","o":["위기가 닥침","서로 싸움","아주 슬픔"]},
+        {"g":6,"q":"‘십시일반’의 뜻은?","a":"여럿이 조금씩 도움","o":["혼자 다 가짐","열 번 실수함","밥을 남김"]},
+        {"g":6,"q":"맞춤법이 바른 말은?","a":"어이없다","o":["어의없다","어이읎다","어이업다"]},
+        {"g":6,"q":"‘역지사지’의 뜻은?","a":"상대 입장에서 생각","o":["땅을 파서 농사","거꾸로 걸어감","서로 모른 척함"]}
       ];
 
       const PROVERB_BANK = [
@@ -3517,7 +3601,25 @@
         { g: 6, q: '‘하늘이 무너져도\n( ? ) 구멍이 있다’', a: '솟아날', o: ['숨어날', '날아갈', '빠져날'] },
         { g: 6, q: '‘빈 수레가 ( ? )하다’', a: '요란', o: ['조용', '튼튼', '가볍'] },
         { g: 6, q: '‘고래 싸움에 ( ? ) 등 터진다’', a: '새우', o: ['오징어', '조개', '미역'] },
-        { g: 6, q: '‘닭 잡아먹고 ( ? ) 내민다’', a: '오리발', o: ['거위발', '닭발', '새발'] }
+        { g: 6, q: '‘닭 잡아먹고 ( ? ) 내민다’', a: '오리발', o: ['거위발', '닭발', '새발'] },
+        {"g":3,"q":"‘가는 날이 ( ? )’","a":"장날","o":["생일","휴일","겨울"]},
+        {"g":3,"q":"‘개미 ( ? )만 하다’","a":"눈물","o":["머리","다리","날개"]},
+        {"g":3,"q":"‘개천에서 ( ? ) 난다’","a":"용","o":["호랑이","토끼","사자"]},
+        {"g":3,"q":"‘구슬이 서 말이라도\\n( ? ) 보배’","a":"꿰어야","o":["숨겨야","버려야","팔아야"]},
+        {"g":3,"q":"‘하룻강아지 ( ? ) 무서운 줄 모른다’","a":"범","o":["개","새","물고기"]},
+        {"g":4,"q":"‘말 한 마디에\\n( ? ) 빚도 갚는다’","a":"천 냥","o":["백 냥","십 냥","한 냥"]},
+        {"g":4,"q":"‘바늘 도둑이 ( ? ) 도둑 된다’","a":"소","o":["닭","개","말"]},
+        {"g":4,"q":"‘벼는 익을수록\\n( ? )를 숙인다’","a":"고개","o":["다리","잎사귀","뿌리"]},
+        {"g":4,"q":"‘식은 죽 먹기’의 뜻은?","a":"매우 쉽다","o":["아주 뜨겁다","배가 아프다","매우 어렵다"]},
+        {"g":4,"q":"‘우물에서 ( ? ) 찾는다’","a":"숭늉","o":["얼음","불","고기"]},
+        {"g":5,"q":"‘갈수록 ( ? )’","a":"태산","o":["강물","들판","호수"]},
+        {"g":5,"q":"‘금강산도 ( ? )’","a":"식후경","o":["아침경","저녁경","우주경"]},
+        {"g":5,"q":"‘소귀에 ( ? ) 읽기’","a":"경","o":["책","편지","노래"]},
+        {"g":5,"q":"‘지렁이도 ( ? )면 꿈틀한다’","a":"밟으","o":["부르","안으","밀으"]},
+        {"g":6,"q":"‘호미로 막을 것을\\n( ? )로 막는다’","a":"가래","o":["빗자루","나무","손가락"]},
+        {"g":6,"q":"‘까마귀 날자 ( ? ) 떨어진다’","a":"배","o":["사과","포도","감"]},
+        {"g":6,"q":"‘뱁새가 ( ? ) 따라가면\\n가랑이 찢어진다’","a":"황새","o":["참새","독수리","제비"]},
+        {"g":6,"q":"‘빛 좋은 ( ? )’","a":"개살구","o":["복숭아","자두","사과"]}
       ];
 
       const SCIENCE_BANK = [
@@ -3536,7 +3638,23 @@
         { g: 6, q: '계절이 변하는 가장 큰 이유는?', a: '자전축이 기운 채 공전', o: ['지구의 크기 변화', '달의 공전', '구름의 양'] },
         { g: 6, q: '물체가 물에 뜨는 힘의 이름은?', a: '부력', o: ['마찰력', '탄성력', '자기력'] },
         { g: 6, q: '연소가 일어나기 위해 꼭 필요한 기체는?', a: '산소', o: ['이산화탄소', '질소', '수소'] },
-        { g: 6, q: '빛이 거울에 부딪혀 튕겨 나가는 것은?', a: '반사', o: ['굴절', '증발', '응결'] }
+        { g: 6, q: '빛이 거울에 부딪혀 튕겨 나가는 것은?', a: '반사', o: ['굴절', '증발', '응결'] },
+        {"g":3,"q":"지구의 모양은 무엇과 비슷한가요?","a":"둥근 공 모양","o":["네모난 상자","세모난 피라미드","납작한 접시"]},
+        {"g":3,"q":"자석의 서로 다른 극끼리 만나면?","a":"서로 당긴다","o":["서로 밀어낸다","아무 반응 없다","불빛이 난다"]},
+        {"g":3,"q":"비, 눈, 우박이 내리는 곳은?","a":"구름","o":["바다 바닥","달 표면","화산 속"]},
+        {"g":3,"q":"지구에서 가장 가까운 별은?","a":"태양","o":["북극성","시리우스","목성"]},
+        {"g":4,"q":"화산이 폭발할 때 흘러나오는 것은?","a":"용암","o":["얼음","소금","기름"]},
+        {"g":4,"q":"땅이 흔들리는 자연 현상은?","a":"지진","o":["태풍","가뭄","홍수"]},
+        {"g":4,"q":"물체가 빛을 통과시키지 못해 생기는 것은?","a":"그림자","o":["무지개","메아리","전기"]},
+        {"g":4,"q":"수증기가 식어 물방울로 변하는 것은?","a":"응결","o":["증발","연소","융해"]},
+        {"g":5,"q":"물체의 속력을 구하는 식은?","a":"이동 거리 ÷ 시간","o":["거리 × 시간","시간 ÷ 거리","무게 × 높이"]},
+        {"g":5,"q":"공기 중에 가장 많은 기체는?","a":"질소","o":["산소","이산화탄소","헬륨"]},
+        {"g":5,"q":"산성 용액에 리트머스 종이를 대면?","a":"푸른 종이가 붉게","o":["붉은 종이가 푸르게","검게 변함","투명해짐"]},
+        {"g":5,"q":"온도를 측정하는 기구는?","a":"온도계","o":["저울","나침반","시계"]},
+        {"g":6,"q":"지구가 태양 주위를 1년 동안 도는 운동은?","a":"공전","o":["자전","진동","반사"]},
+        {"g":6,"q":"전류의 흐름을 막거나 조절하는 부품은?","a":"저항","o":["자석","거울","렌즈"]},
+        {"g":6,"q":"달이 지구 그림자에 가려지는 현상은?","a":"월식","o":["일식","만조","유성우"]},
+        {"g":6,"q":"불을 끄기 위해 산소를 차단하는 방법은?","a":"소화(질식 소화)","o":["부채질하기","기름 붓기","바람 불기"]}
       ];
 
       const BIO_BANK = [
@@ -3555,7 +3673,23 @@
         { g: 6, q: '생물 세포에서 유전 정보를 담은 곳은?', a: '핵', o: ['세포벽', '기공', '혈관'] },
         { g: 6, q: '세균과 곰팡이처럼 죽은 생물을 분해하는 것은?', a: '분해자', o: ['생산자', '소비자', '포식자'] },
         { g: 6, q: '혈액 속에서 산소를 운반하는 성분은?', a: '적혈구', o: ['백혈구', '혈소판', '침'] },
-        { g: 6, q: '생태계에서 스스로 양분을 만드는 생물은?', a: '생산자(식물)', o: ['소비자', '분해자', '기생충'] }
+        { g: 6, q: '생태계에서 스스로 양분을 만드는 생물은?', a: '생산자(식물)', o: ['소비자', '분해자', '기생충'] },
+        {"g":3,"q":"달팽이는 어떤 동물에 속하나요?","a":"연체동물","o":["곤충","어류","조류"]},
+        {"g":3,"q":"배추흰나비 애벌레가 먹는 것은?","a":"배추 잎","o":["고기","꿀물","모래"]},
+        {"g":3,"q":"식물이 씨앗을 만들기 위해 피우는 것은?","a":"꽃","o":["뿌리","줄기","가시"]},
+        {"g":3,"q":"새끼를 낳아 젖을 먹이는 무리는?","a":"포유류","o":["파충류","어류","양서류"]},
+        {"g":4,"q":"뱀과 거북이처럼 비늘로 덮인 동물은?","a":"파충류","o":["양서류","포유류","곤충"]},
+        {"g":4,"q":"나무의 나이테로 알 수 있는 것은?","a":"나무의 나이","o":["나무의 냄새","꽃의 색깔","잎의 개수"]},
+        {"g":4,"q":"해바라기처럼 해를 향해 움직이는 성질은?","a":"향일성","o":["야행성","동면","보호색"]},
+        {"g":4,"q":"밤에 주로 활동하는 동물을 무엇이라 하나요?","a":"야행성 동물","o":["초식 동물","수생 동물","주행성 동물"]},
+        {"g":5,"q":"음식을 씹어 잘게 부수는 기관은?","a":"이(치아)","o":["심장","폐","콩팥"]},
+        {"g":5,"q":"피에서 노폐물을 걸러 오줌을 만드는 곳은?","a":"콩팥(신장)","o":["심장","위","폐"]},
+        {"g":5,"q":"꽃가루가 암술머리에 옮겨 붙는 현상은?","a":"수분","o":["광합성","발아","증산"]},
+        {"g":5,"q":"주위와 비슷한 색으로 몸을 숨기는 것은?","a":"보호색","o":["경고색","야행성","겨울잠"]},
+        {"g":6,"q":"식물 세포에만 있고 단단하게 감싸는 것은?","a":"세포벽","o":["핵","세포막","혈구"]},
+        {"g":6,"q":"병균을 물리쳐 우리 몸을 지키는 혈액 성분은?","a":"백혈구","o":["적혈구","혈소판","혈장"]},
+        {"g":6,"q":"상처가 났을 때 피를 멈추게 하는 성분은?","a":"혈소판","o":["적혈구","백혈구","땀"]},
+        {"g":6,"q":"먹이 사슬들이 복잡하게 얽혀 있는 것은?","a":"먹이 그물","o":["먹이 기둥","생태계 탑","광합성 망"]}
       ];
 
       const GEO_BANK = [
@@ -3574,7 +3708,23 @@
         { g: 6, q: '마추픽추 공중 도시가 있는 나라는?', a: '페루', o: ['칠레', '브라질', '멕시코'] },
         { g: 6, q: '풍차와 튤립으로 유명한 유럽 나라는?', a: '네덜란드', o: ['벨기에', '폴란드', '덴마크'] },
         { g: 6, q: '아크로폴리스(파르테논 신전)의 나라는?', a: '그리스', o: ['이탈리아', '이집트', '튀르키예'] },
-        { g: 6, q: '오로라와 피오르 해안으로 유명한 나라는?', a: '노르웨이', o: ['스페인', '이탈리아', '호주'] }
+        { g: 6, q: '오로라와 피오르 해안으로 유명한 나라는?', a: '노르웨이', o: ['스페인', '이탈리아', '호주'] },
+        {"g":3,"q":"우리나라 대한민국의 수도는?","a":"서울","o":["부산","인천","대구"]},
+        {"g":3,"q":"김치와 한복, 한글로 유명한 나라는?","a":"대한민국","o":["일본","중국","베트남"]},
+        {"g":3,"q":"피사와의 사탑이 기울어져 있는 나라는?","a":"이탈리아","o":["프랑스","독일","스위스"]},
+        {"g":3,"q":"쌀국수와 아오자이로 유명한 나라는?","a":"베트남","o":["태국","일본","필리핀"]},
+        {"g":4,"q":"알프스 산맥과 시계, 치즈가 유명한 나라는?","a":"스위스","o":["스페인","그리스","영국"]},
+        {"g":4,"q":"소시지와 자동차 기술로 유명한 나라는?","a":"독일","o":["호주","캐나다","브라질"]},
+        {"g":4,"q":"시드니 오페라 하우스가 있는 나라는?","a":"호주","o":["뉴질랜드","미국","영국"]},
+        {"g":4,"q":"타코와 솜브레로 모자가 유명한 나라는?","a":"멕시코","o":["브라질","스페인","이탈리아"]},
+        {"g":5,"q":"가장 넓은 땅을 가진 나라는?","a":"러시아","o":["중국","미국","캐나다"]},
+        {"g":5,"q":"산타클로스 마을이 유명한 북유럽 나라는?","a":"핀란드","o":["스페인","이탈리아","포르투갈"]},
+        {"g":5,"q":"앙코르와트 사원이 있는 나라는?","a":"캄보디아","o":["베트남","태국","인도"]},
+        {"g":5,"q":"이스탄불과 열기구(카파도키아)의 나라는?","a":"튀르키예","o":["이집트","그리스","인도"]},
+        {"g":6,"q":"모아이 석상으로 유명한 이스터섬의 나라는?","a":"칠레","o":["페루","브라질","아르헨티나"]},
+        {"g":6,"q":"불과 얼음의 나라, 간헐천과 오로라의 섬나라는?","a":"아이슬란드","o":["노르웨이","영국","일본"]},
+        {"g":6,"q":"세렝게티 국립공원으로 유명한 아프리카 나라는?","a":"탄자니아","o":["이집트","호주","브라질"]},
+        {"g":6,"q":"마라케시와 사하라 사막이 있는 북아프리카 나라는?","a":"모로코","o":["남아공","스페인","그리스"]}
       ];
 
       const HIS_BANK = [
@@ -3593,7 +3743,23 @@
         { g: 6, q: '수원 화성을 지은 조선의 왕은?', a: '정조', o: ['세종', '태조', '고종'] },
         { g: 6, q: '1919년 3월 1일에 일어난 독립운동은?', a: '3·1 운동', o: ['동학 농민 운동', '갑오개혁', '6·25 전쟁'] },
         { g: 6, q: '외교로 강동 6주를 얻은 고려의 인물은?', a: '서희', o: ['정몽주', '최영', '김부식'] },
-        { g: 6, q: '해동성국이라 불린 나라는?', a: '발해', o: ['가야', '백제', '고조선'] }
+        { g: 6, q: '해동성국이라 불린 나라는?', a: '발해', o: ['가야', '백제', '고조선'] },
+        {"g":3,"q":"조선의 수도(한양)의 궁궐 이름은?","a":"경복궁","o":["첨성대","석굴암","수원 화성"]},
+        {"g":3,"q":"단군왕검이 세운 우리나라 최초의 국가는?","a":"고조선","o":["고구려","신라","고려"]},
+        {"g":3,"q":"삼국 시대를 이룬 세 나라는?","a":"고구려·백제·신라","o":["고려·조선·대한","고조선·발해·가야","백제·신라·고려"]},
+        {"g":3,"q":"측우기를 만든 과학자는?","a":"장영실","o":["김정호","허준","정약용"]},
+        {"g":4,"q":"대동여지도를 만든 조선의 지리학자는?","a":"김정호","o":["장영실","이황","이이"]},
+        {"g":4,"q":"동의보감을 쓴 조선의 명의는?","a":"허준","o":["장영실","정약용","김홍도"]},
+        {"g":4,"q":"신라의 대표 절과 석탑이 있는 곳은?","a":"불국사","o":["경복궁","화성","팔만대장경"]},
+        {"g":4,"q":"임진왜란 때 행주대첩을 이끈 장군은?","a":"권율","o":["강감찬","을지문덕","김유신"]},
+        {"g":5,"q":"고려 시대에 몽골 침입을 막으며 만든 것은?","a":"팔만대장경","o":["훈민정음","대동여지도","동의보감"]},
+        {"g":5,"q":"조선의 건국을 이끈 첫 번째 왕은?","a":"태조 이성계","o":["세종대왕","정조","영조"]},
+        {"g":5,"q":"거중기를 만들어 수원 화성 축조에 쓴 학자는?","a":"정약용","o":["김정호","장영실","허준"]},
+        {"g":5,"q":"대한제국을 선포한 왕은?","a":"고종","o":["세종","태조","광개토대왕"]},
+        {"g":6,"q":"천도교를 바탕으로 일어난 농민 봉기는?","a":"동학 농민 운동","o":["3·1 운동","병자호란","임진왜란"]},
+        {"g":6,"q":"1945년 8월 15일 우리 민족이 되찾은 날은?","a":"광복절","o":["삼일절","개천절","제헌절"]},
+        {"g":6,"q":"백제 무령왕의 무덤이 있는 도시는?","a":"공주","o":["경주","평양","수원"]},
+        {"g":6,"q":"조선 후기 풍속화 ‘씨름’을 그린 화가는?","a":"김홍도","o":["정선","신사임당","안견"]}
       ];
 
       const stageAskedKeys = new Set();
@@ -4147,8 +4313,8 @@
         const W = window.innerWidth, H = window.innerHeight;
         const pad = 28;
         const targets = [
-          ...cores.map(c => ({ pos: c.mesh.position, isCore: true, ref: c })),
-          ...enemies.slice(0, 5).map(e => ({ pos: e.mesh.position, isCore: false, ref: null }))
+          ...cores.map(c => ({ pos: c.mesh.position, isCore: true, isBoss: false, ref: c })),
+          ...enemies.slice(0, 6).map(e => ({ pos: e.mesh.position, isCore: false, isBoss: !!(e.isBoss || e.isMidBoss), ref: e }))
         ];
 
         targets.forEach(t => {
@@ -4156,6 +4322,17 @@
           const inFront = p.z < 1;
           const onScreen = inFront && Math.abs(p.x) < 0.92 && Math.abs(p.y) < 0.92;
           if (onScreen) {
+            if (t.isBoss && t.ref) {
+              const bx = (p.x * 0.5 + 0.5) * W;
+              const by = (-p.y * 0.5 + 0.5) * H;
+              const beacon = document.createElement('div');
+              beacon.className = 'core-beacon boss';
+              beacon.textContent = t.ref.isBoss ? '👑 최종보스! 여기!' : '⚔️ 중간보스! 여기!';
+              beacon.style.left = `${Math.max(82, Math.min(W - 82, bx))}px`;
+              beacon.style.top = `${Math.max(92, Math.min(H - 120, by - 36))}px`;
+              coreBeaconLayer.appendChild(beacon);
+              return;
+            }
             if (t.isCore && t.ref) {
               const bx = (p.x * 0.5 + 0.5) * W;
               const by = (-p.y * 0.5 + 0.5) * H;
@@ -4205,9 +4382,11 @@
 
           const arrow = document.createElement('div');
           const urgentCls = (t.isCore && state.coachActive) ? ' urgent' : '';
-          arrow.className = 'edge-arrow' + (t.isCore ? ' core' + urgentCls : '');
-          arrow.style.left = `${Math.max(pad, Math.min(W - pad, ex)) - (urgentCls ? 12 : 8)}px`;
-          arrow.style.top = `${Math.max(pad, Math.min(H - pad, ey)) - (urgentCls ? 12 : 8)}px`;
+          const bossCls = t.isBoss ? ' boss-urgent' : '';
+          arrow.className = 'edge-arrow' + (t.isCore ? ' core' + urgentCls : bossCls);
+          const half = (urgentCls || bossCls) ? 13 : 8;
+          arrow.style.left = `${Math.max(pad, Math.min(W - pad, ex)) - half}px`;
+          arrow.style.top = `${Math.max(pad, Math.min(H - pad, ey)) - half}px`;
           arrow.style.transform = `rotate(${Math.PI / 2 - ang}rad)`;
           edgeIndicators.appendChild(arrow);
         });
@@ -4286,11 +4465,19 @@
           if (state.isFiring && state.fireCooldown <= 0) fireWeapon();
 
           // 적기 & 아이템 스폰 (퀴즈 코어 + 탄약 보급 + 속성 무기)
-          state.spawnTimer -= dt;
-          const maxEnemies = state.stagePhase === 'boss' ? 5 : (state.stagePhase === 'midboss' ? 6 : 8 + state.stageIdx);
-          if (state.spawnTimer <= 0 && enemies.length < maxEnemies) {
-            spawnEnemy();
-            state.spawnTimer = Math.max(0.65, (2.15 - state.stageIdx * 0.14) * diffCfg.spawnMul);
+          if (state.stagePhase === 'normal') {
+            state.spawnTimer -= dt;
+            const maxEnemies = 8 + state.stageIdx;
+            if (state.spawnTimer <= 0 && enemies.length < maxEnemies) {
+              spawnEnemy();
+              state.spawnTimer = Math.max(0.65, (2.15 - state.stageIdx * 0.14) * diffCfg.spawnMul);
+            }
+          } else if (state.stagePhase === 'boss' || state.stagePhase === 'midboss') {
+            // 안전장치: 보스가 혹시 사라졌으면 즉시 정면에 다시 출현시켜 갇힘 방지!
+            const hasBoss = enemies.some(e => e.isBoss || e.isMidBoss);
+            if (!hasBoss) {
+              spawnEnemy(state.stagePhase);
+            }
           }
           state.coreTimer -= dt;
           if (state.coreTimer <= 0) {
@@ -4550,34 +4737,13 @@
                     state.shield = Math.min(state.maxShield, state.shield + 20);
                     showBanner(`💥 중간보스 격파! 실드 +20%`);
                     if (!state.bossSpawned && state.stageKills >= stg.killsToBoss) {
-                      state.bossSpawned = true;
-                      state.stagePhase = 'boss';
-                      spawnEnemy('boss');
-                      showDialogue(stg.bossIntro, () => {
-                        state.phase = 'PLAYING';
-                        showBanner(`⚠️ 최종보스: ${stg.bossName}!`);
-                        updateHUD();
-                      }, 'boss');
+                      enterBossDuel('boss', stg);
                     }
                   } else if (state.stagePhase === 'normal') {
                     if (stg.killsToMid > 0 && !state.midSpawned && state.stageKills >= stg.killsToMid) {
-                      state.midSpawned = true;
-                      state.stagePhase = 'midboss';
-                      spawnEnemy('midboss');
-                      showDialogue(stg.midIntro || [{ who: 'midboss', text: '내가 상대해 주마!' }], () => {
-                        state.phase = 'PLAYING';
-                        showBanner(`⚠️ 중간보스: ${stg.midLabel}!`);
-                        updateHUD();
-                      }, 'boss');
+                      enterBossDuel('midboss', stg);
                     } else if (!state.bossSpawned && state.stageKills >= stg.killsToBoss) {
-                      state.bossSpawned = true;
-                      state.stagePhase = 'boss';
-                      spawnEnemy('boss');
-                      showDialogue(stg.bossIntro, () => {
-                        state.phase = 'PLAYING';
-                        showBanner(`⚠️ 최종보스: ${stg.bossName}!`);
-                        updateHUD();
-                      }, 'boss');
+                      enterBossDuel('boss', stg);
                     }
                   }
                   updateHUD();
@@ -4931,6 +5097,40 @@
 
       document.getElementById('btnFlee').addEventListener('click', fleeToNextStage);
       document.getElementById('btnQuizFlee').addEventListener('click', fleeToNextStage);
+
+      function enterBossDuel(bossTier, stg) {
+        const isFinal = bossTier === 'boss';
+        if (isFinal) state.bossSpawned = true;
+        else state.midSpawned = true;
+        state.stagePhase = bossTier;
+
+        // 주변 잡졸(사이드 적)들을 폭발 연출과 함께 싹 제거 -> 1:1 결전!
+        enemies.forEach((side) => {
+          spawnExplosion(side.mesh.position, new THREE.Color(side.radarColor).getHex(), false);
+          scene.remove(side.mesh);
+        });
+        enemies.length = 0;
+
+        // 정면에 보스 등장 + 극적인 등장 이펙트
+        spawnEnemy(bossTier);
+        const boss = enemies[enemies.length - 1];
+        if (boss) {
+          spawnExplosion(boss.mesh.position, isFinal ? 0xf43f5e : 0xfb923c, true, 'missile');
+        }
+        SFX.playExplosion(true);
+        document.body.classList.remove('shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('shake');
+        damageFlash.classList.add('hit');
+        setTimeout(() => damageFlash.classList.remove('hit'), 320);
+
+        const lines = isFinal ? stg.bossIntro : (stg.midIntro || [{ who: 'midboss', text: '내가 상대해 주마!' }]);
+        showDialogue(lines, () => {
+          state.phase = 'PLAYING';
+          showBanner(isFinal ? `⚔️ 1:1 최종 결전! ${stg.bossName}` : `⚔️ 1:1 중간보스! ${stg.midLabel}`);
+          updateHUD();
+        }, 'boss');
+      }
 
       function enterStage(idx) {
         state.stageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
