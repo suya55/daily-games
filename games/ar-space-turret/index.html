@@ -751,6 +751,44 @@
       box-shadow: 0 0 18px rgba(52, 211, 153, 0.9);
       color: #022c22;
     }
+    .core-beacon.hint {
+      background: linear-gradient(135deg, rgba(253, 224, 71, 0.96), rgba(56, 189, 248, 0.96));
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.9);
+      color: #082f49;
+    }
+    .hint-badge {
+      font-size: 0.68rem;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid rgba(253, 224, 71, 0.65);
+      background: rgba(113, 63, 18, 0.65);
+      color: #fef08a;
+    }
+    #btnUseHint {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(253, 224, 71, 0.8);
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(56, 189, 248, 0.22));
+      color: #fef08a;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    #btnUseHint:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      border-color: rgba(148, 163, 184, 0.35);
+      color: #94a3b8;
+    }
+    .quiz-btn.hint-removed {
+      opacity: 0.16;
+      text-decoration: line-through;
+      pointer-events: none;
+    }
     .core-beacon.elem {
       background: linear-gradient(135deg, rgba(192, 132, 252, 0.96), rgba(56, 189, 248, 0.96));
       box-shadow: 0 0 18px rgba(192, 132, 252, 0.9);
@@ -1141,6 +1179,7 @@
         <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
           <div id="weaponBadge" class="weapon-tier-badge">LV.1 프리시전 레이저</div>
           <div id="ammoBadge" class="ammo-badge">🔋 ∞</div>
+          <div id="hintBadge" class="hint-badge">💡 0</div>
           <div id="elemBadge" class="elem-badge hidden">🔥 화염 15s</div>
           <div id="stageGoalBadge" class="stage-goal-badge">덧셈 나라 · 0/5</div>
         </div>
@@ -1238,6 +1277,7 @@
       <div id="quizDots" class="quiz-dots"></div>
       <div id="quizEq" class="quiz-eq-box">7 + 8 = ?</div>
       <div id="quizChoices" class="quiz-grid"></div>
+      <button id="btnUseHint" type="button">💡 힌트 사용 (오답 2개 제거 · 0개)</button>
       <div id="quizFeedback" style="min-height:22px; font-size:0.88rem; font-weight:800;"></div>
     </div>
   </div>
@@ -1561,6 +1601,8 @@
       const coachSubText = document.getElementById('coachSubText');
       const ammoBadge = document.getElementById('ammoBadge');
       const elemBadge = document.getElementById('elemBadge');
+      const hintBadge = document.getElementById('hintBadge');
+      const btnUseHint = document.getElementById('btnUseHint');
       const diffHint = document.getElementById('diffHint');
 
       const DIFFICULTY_CONFIG = {
@@ -1823,6 +1865,8 @@
         elemTimer: 0,
         ammoItemTimer: 12,
         elemItemTimer: 9,
+        hints: 0,
+        hintItemTimer: 8,
         emptyBeepCd: 0,
         score: 0,
         stageScore: 0,
@@ -1847,7 +1891,7 @@
         coachMsgIdx: 0
       };
 
-      const quizState = { needed: 1, solved: 0, answer: null, locked: false, timer: 9.0, maxTime: 9.0, intervalId: null, retriesLeft: 0 };
+      const quizState = { needed: 1, solved: 0, answer: null, locked: false, timer: 9.0, maxTime: 9.0, intervalId: null, retriesLeft: 0, hintUsed: false };
       const dialogState = { lines: [], idx: 0, onDone: null, typingTimer: null, fullText: '', isTyping: false };
 
       /* ======================================================================
@@ -2474,6 +2518,26 @@
           return group;
         }
 
+        if (itemType === 'hint') {
+          // 힌트 아이템: 반짝이는 하늘/노랑 프리즘 + 별빛 링
+          const hintMat = new THREE.MeshStandardMaterial({
+            color: 0xfef08a, emissive: 0x38bdf8, emissiveIntensity: 0.8,
+            metalness: 0.78, roughness: 0.14
+          });
+          const ringMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+          const crystal = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), hintMat);
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 8, 24), ringMat);
+          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.44, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+          const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.04, 6, 18), ringMat);
+          r2.rotation.x = Math.PI / 2;
+          r3.rotation.y = Math.PI / 2;
+          const halo = makeGlowSprite(glowCyan, 4.2);
+          halo.material.opacity = 0.8;
+          group.add(crystal, r1, r2, r3, halo);
+          group.userData = { crystal, r1, r2, r3, halo };
+          return group;
+        }
+
         if (itemType === 'elem' && elemKey && ELEMENT_TYPES[elemKey]) {
           const el = ELEMENT_TYPES[elemKey];
           const glowTexMap = { orange: glowOrange, cyan: glowCyan, red: glowRed, gold: glowGold, purple: glowPurple };
@@ -2717,6 +2781,12 @@
         const ammoCount = cores.filter(c => c.itemType === 'ammo').length;
         if (ammoCount >= 2 && !inFront) return;
         spawnPickup('ammo', null, inFront);
+      }
+
+      function spawnHintItem(inFront = false) {
+        const hintCount = cores.filter(c => c.itemType === 'hint').length;
+        if (hintCount >= 1 && !inFront) return;
+        spawnPickup('hint', null, inFront);
       }
 
       function spawnElemItem(inFront = false) {
@@ -3227,24 +3297,42 @@
         { g: 6, q: '해동성국이라 불린 나라는?', a: '발해', o: ['가야', '백제', '고조선'] }
       ];
 
-      const recentQuizKeys = [];
+      const stageAskedKeys = new Set();
       function pickByGrade(bank, quizType) {
         const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         const g = cfg.grade;
-        // 해당 학년(g) 문제를 우선 출제하고, 부족하면 이하 학년 → 전체로 자연스럽게 확장
-        let pool = bank.filter(item => item.g === g);
-        if (pool.length < 4) pool = bank.filter(item => item.g <= g);
-        if (pool.length === 0) pool = bank;
-
-        const fresh = pool.filter(item => !recentQuizKeys.includes(quizType + ':' + item.q));
-        const finalPool = fresh.length > 0 ? fresh : pool;
-        const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
-        recentQuizKeys.push(quizType + ':' + chosen.q);
-        if (recentQuizKeys.length > 10) recentQuizKeys.shift();
+        // 1순위: 해당 학년 미출제 -> 2순위: 이하 학년 미출제 -> 3순위: 전체 미출제
+        let pool = bank.filter(item => item.g === g && !stageAskedKeys.has(quizType + ':' + item.q));
+        if (pool.length === 0) pool = bank.filter(item => item.g <= g && !stageAskedKeys.has(quizType + ':' + item.q));
+        if (pool.length === 0) pool = bank.filter(item => !stageAskedKeys.has(quizType + ':' + item.q));
+        if (pool.length === 0) {
+          // 스테이지 내 모든 문제를 다 푼 경우에만 초기화
+          bank.forEach(item => stageAskedKeys.delete(quizType + ':' + item.q));
+          pool = bank.filter(item => item.g === g);
+          if (pool.length === 0) pool = bank;
+        }
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        stageAskedKeys.add(quizType + ':' + chosen.q);
         return chosen;
       }
 
       function generateQuestionForStage(quizType) {
+        for (let attempt = 0; attempt < 25; attempt++) {
+          const q = generateQuestionCandidate(quizType);
+          const key = quizType + ':' + q.text;
+          if (!q.isText) {
+            if (!stageAskedKeys.has(key) || attempt === 24) {
+              stageAskedKeys.add(key);
+              return q;
+            }
+          } else {
+            return q;
+          }
+        }
+        return generateQuestionCandidate(quizType);
+      }
+
+      function generateQuestionCandidate(quizType) {
         const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         const g = cfg.grade;
 
@@ -3413,10 +3501,44 @@
         renderQuestion();
       }
 
+      function updateHintBtn() {
+        const count = state.hints || 0;
+        if (quizState.hintUsed) {
+          btnUseHint.textContent = '💡 힌트 사용 완료! (오답 2개 제거됨)';
+          btnUseHint.disabled = true;
+        } else if (count > 0) {
+          btnUseHint.textContent = `💡 힌트 사용 (오답 2개 제거 · ${count}개)`;
+          btnUseHint.disabled = false;
+        } else {
+          btnUseHint.textContent = '💡 힌트 없음 (힌트 아이템을 먹어보세요!)';
+          btnUseHint.disabled = true;
+        }
+      }
+
+      btnUseHint.addEventListener('click', () => {
+        if (state.phase !== 'QUIZ' || quizState.locked || quizState.hintUsed || (state.hints || 0) <= 0) return;
+        const wrongBtns = Array.from(quizChoices.querySelectorAll('.quiz-btn'))
+          .filter(b => !b.disabled && String(b.textContent) !== String(quizState.answer));
+        if (wrongBtns.length === 0) return;
+
+        state.hints--;
+        quizState.hintUsed = true;
+        wrongBtns.sort(() => Math.random() - 0.5).slice(0, 2).forEach(b => {
+          b.disabled = true;
+          b.classList.add('hint-removed');
+        });
+        SFX.playChime([587, 784, 1046]);
+        quizFeedback.style.color = '#fde047';
+        quizFeedback.textContent = '💡 힌트 발동! 오답 2개를 지웠어요!';
+        updateHUD();
+        updateHintBtn();
+      });
+
       function renderQuestion() {
         const stg = STAGES[state.stageIdx] || STAGES[0];
         const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         quizState.retriesLeft = diff.maxRetries || 0;
+        quizState.hintUsed = false;
         quizDots.innerHTML = '';
         for (let i = 0; i < quizState.needed; i++) {
           const d = document.createElement('div');
@@ -3438,6 +3560,7 @@
           btn.addEventListener('click', () => handleAnswer(opt, btn));
           quizChoices.appendChild(btn);
         });
+        updateHintBtn();
         startQuizTimer();
       }
 
@@ -3541,6 +3664,7 @@
           ammoBadge.className = 'ammo-badge' + (state.ammo <= 0 ? ' empty' : (state.ammo <= 12 ? ' low' : ''));
         }
 
+        hintBadge.textContent = `💡 ${state.hints || 0}`;
         if (state.activeElem && state.elemTimer > 0 && ELEMENT_TYPES[state.activeElem]) {
           const el = ELEMENT_TYPES[state.activeElem];
           elemBadge.textContent = `${el.icon} ${el.name} ${Math.ceil(state.elemTimer)}s`;
@@ -3691,6 +3815,13 @@
           SFX.playChime([523.25, 659.25, 783.99]);
           showBanner(`📦 탄약 보급 완료! (+${add}발, 실드 +8%)`);
           updateHUD();
+        } else if (itemType === 'hint') {
+          state.hints = Math.min(9, (state.hints || 0) + 1);
+          spawnExplosion(pos, 0x38bdf8, false);
+          spawnDamagePopup(pos, '💡 힌트 +1!', '#fef08a');
+          SFX.playChime([659, 880, 1174]);
+          showBanner(`💡 힌트 아이템 획득! (보유: ${state.hints}개 · 퀴즈에서 오답 2개 제거)`);
+          updateHUD();
         } else if (itemType === 'elem' && c.elemKey && ELEMENT_TYPES[c.elemKey]) {
           const el = ELEMENT_TYPES[c.elemKey];
           state.activeElem = el.key;
@@ -3736,6 +3867,13 @@
                 beacon.style.pointerEvents = 'auto';
                 beacon.style.cursor = 'pointer';
                 beacon.addEventListener('click', (e) => { e.stopPropagation(); collectPickup(t.ref); });
+                beacon.style.left = `${Math.max(76, Math.min(W - 76, bx))}px`;
+                beacon.style.top = `${Math.max(90, Math.min(H - 110, by - 22))}px`;
+                coreBeaconLayer.appendChild(beacon);
+              } else if (it === 'hint') {
+                const beacon = document.createElement('div');
+                beacon.className = 'core-beacon hint';
+                beacon.textContent = '💡 힌트 아이템!';
                 beacon.style.left = `${Math.max(76, Math.min(W - 76, bx))}px`;
                 beacon.style.top = `${Math.max(90, Math.min(H - 110, by - 22))}px`;
                 coreBeaconLayer.appendChild(beacon);
@@ -3851,6 +3989,11 @@
             spawnElemItem(false);
             state.elemItemTimer = 12 + Math.random() * 5;
           }
+          state.hintItemTimer -= dt;
+          if (state.hintItemTimer <= 0) {
+            spawnHintItem(false);
+            state.hintItemTimer = 14 + Math.random() * 5;
+          }
 
           // 스마트 조준점 락온 & 곡선 HP 아크 업데이트
           const lock = getAimLock(0.18);
@@ -3866,6 +4009,8 @@
               const it = lock.target.itemType || 'core';
               if (it === 'ammo') {
                 reticleTargetTag.textContent = '📦 탄약 보급 상자 (+탄약/실드)';
+              } else if (it === 'hint') {
+                reticleTargetTag.textContent = '💡 힌트 아이템 (퀴즈 오답 2개 제거)';
               } else if (it === 'elem' && lock.target.elemKey && ELEMENT_TYPES[lock.target.elemKey]) {
                 const el = ELEMENT_TYPES[lock.target.elemKey];
                 reticleTargetTag.textContent = `${el.icon} ${el.name} (${el.desc})`;
@@ -4414,6 +4559,7 @@
         state.stageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
         state.stageKills = 0;
         state.stageScore = 0;
+        stageAskedKeys.clear();
         state.stagePhase = 'normal';
         state.midSpawned = false;
         state.bossSpawned = false;
@@ -4422,6 +4568,7 @@
         state.coreTimer = 6.5;
         state.ammoItemTimer = 10.0;
         state.elemItemTimer = 7.5;
+        state.hintItemTimer = 8.5;
         if (state.maxAmmo !== Infinity) {
           state.ammo = Math.min(state.maxAmmo, state.ammo + 20);
         }
@@ -4476,6 +4623,7 @@
         state.activeElem = null;
         state.elemTimer = 0;
         state.emptyBeepCd = 0;
+        state.hints = 0;
         state.score = 0;
         state.stageScore = 0;
         state.weaponLevel = 1;
