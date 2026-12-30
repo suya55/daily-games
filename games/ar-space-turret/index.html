@@ -2113,12 +2113,60 @@
       })();
 
       /* ======================================================================
-         6. 1인칭 3D 콕핏 터렛 포신 (반동 + 화염 + 레벨별 외형 업그레이드)
+         6. 스테이지별 테마(공간/적군/무기) + 1인칭 6종 무기 시스템
          ====================================================================== */
+      const STAGE_THEMES = {
+        1:  { env: 'space',    bg: 0x050b1a, fog: 0x08132a, ground: null,     enemy: 'number',  weapon: 'gun',   weaponName: '숫자 레이저건', label: '네온 숫자 우주' },
+        2:  { env: 'desert',   bg: 0x3b1d12, fog: 0x5c2b16, ground: 0xb45309, enemy: 'number',  weapon: 'gun',   weaponName: '사막 블래스터', label: '노을 숫자 사막' },
+        3:  { env: 'sky',      bg: 0x0ea5e9, fog: 0x7dd3fc, ground: 0xe0f2fe, enemy: 'number',  weapon: 'bow',   weaponName: '하늘 에너지 활', label: '구름 하늘 왕국' },
+        4:  { env: 'ice',      bg: 0x0c2d48, fog: 0x1e6091, ground: 0xbae6fd, enemy: 'number',  weapon: 'spear', weaponName: '빙하 아이스 창', label: '빙하 크리스탈 동굴' },
+        5:  { env: 'forest',   bg: 0x0f2e1f, fog: 0x1b4d34, ground: 0x15803d, enemy: 'alpha',   weapon: 'magic', weaponName: '마법 지팡이',   label: '초록 영어 숲' },
+        6:  { env: 'magic',    bg: 0x1e103d, fog: 0x3b1c73, ground: 0x4c1d95, enemy: 'alpha',   weapon: 'magic', weaponName: '대마법사 완드', label: '보라 마법 성채' },
+        7:  { env: 'bamboo',   bg: 0x0b2a22, fog: 0x134e3e, ground: 0x0f766e, enemy: 'hangul',  weapon: 'sword', weaponName: '빛의 검',       label: '신비한 대나무 숲' },
+        8:  { env: 'autumn',   bg: 0x3a1c0b, fog: 0x6b3410, ground: 0xd97706, enemy: 'hangul',  weapon: 'sword', weaponName: '화룡 검',       label: '황금 가을 언덕' },
+        9:  { env: 'scifi',    bg: 0x030712, fog: 0x0b1630, ground: null,     enemy: 'robot',   weapon: 'gun',   weaponName: '플라즈마 총',   label: 'SF 과학 우주 기지' },
+        10: { env: 'jungle',   bg: 0x08291d, fog: 0x0f4c36, ground: 0x166534, enemy: 'monster', weapon: 'club',  weaponName: '원시 돌둔기',   label: '자연 몬스터 정글' },
+        11: { env: 'ocean',    bg: 0x083344, fog: 0x0e7490, ground: 0x0284c7, enemy: 'sky',     weapon: 'bow',   weaponName: '바람의 활',     label: '푸른 바다·하늘' },
+        12: { env: 'lava',     bg: 0x2a0808, fog: 0x5c1111, ground: 0x991b1b, enemy: 'lava',    weapon: 'sword', weaponName: '전설의 성검',   label: '화염 용암 왕궁' }
+      };
+
+      const envGroundMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(140, 36),
+        new THREE.MeshBasicMaterial({ color: 0x15803d, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+      );
+      envGroundMesh.rotation.x = -Math.PI / 2;
+      envGroundMesh.position.y = -18;
+      envGroundMesh.visible = false;
+      scene.add(envGroundMesh);
+
+      let currentStageTheme = STAGE_THEMES[1];
+
+      function applyStageTheme(stageId) {
+        const th = STAGE_THEMES[stageId] || STAGE_THEMES[1];
+        currentStageTheme = th;
+        if (!state.useARCamera) {
+          scene.background = new THREE.Color(th.bg);
+          scene.fog = new THREE.FogExp2(th.fog, 0.011);
+        } else {
+          scene.background = null;
+          scene.fog = null;
+        }
+        if (th.ground && !state.useARCamera) {
+          envGroundMesh.material.color.setHex(th.ground);
+          envGroundMesh.visible = true;
+        } else {
+          envGroundMesh.visible = false;
+        }
+        applyWeaponVisualTheme(th.weapon);
+      }
+
       const turretRig = {
         group: new THREE.Group(),
         leftPod: new THREE.Group(),
         rightPod: new THREE.Group(),
+        weapons: {},
+        activeWeapon: 'gun',
+        swingAmt: 0,
         recoilL: 0,
         recoilR: 0,
         altSide: 1,
@@ -2135,28 +2183,25 @@
           metalness: 0.85, roughness: 0.26
         });
 
+        // 1) 총/캐논 (gun)
+        const gunGroup = new THREE.Group();
         function buildSingleCannon(side) {
           const pod = new THREE.Group();
           const accentMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
           turretRig.accentMats.push(accentMat);
 
-          // 주 포신 하우징
           const housing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.85), hullMat);
-          // 메인 배럴
           const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.058, 0.95, 10), matDarkMetal);
           barrel.rotation.x = Math.PI / 2;
           barrel.position.set(0, 0.03, -0.58);
-          // 에너지 레일 스트립
           const rail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.78), accentMat);
           rail.position.set(side * -0.09, 0.07, -0.42);
-          // 보조 포신 (Lv.3+ 해금)
           const subBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.72, 8), matDarkMetal);
           subBarrel.rotation.x = Math.PI / 2;
           subBarrel.position.set(side * 0.11, -0.03, -0.48);
           subBarrel.visible = false;
           turretRig.extraBarrels.push(subBarrel);
 
-          // 총구 화염 글로우
           const muzzle = makeGlowSprite(glowCyan, 0.52);
           muzzle.position.set(0, 0.03, -1.08);
           muzzle.visible = false;
@@ -2166,16 +2211,94 @@
           pod.rotation.y = side * 0.08;
           return { pod, muzzle };
         }
-
         const L = buildSingleCannon(-1);
         const R = buildSingleCannon(1);
         turretRig.leftPod = L.pod; turretRig.muzzleL = L.muzzle;
         turretRig.rightPod = R.pod; turretRig.muzzleR = R.muzzle;
+        gunGroup.add(L.pod, R.pod);
+
+        // 2) 검 (sword)
+        const swordGroup = new THREE.Group();
+        const swordBladeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        turretRig.accentMats.push(swordBladeMat);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 0.04), swordBladeMat);
+        blade.position.y = 0.72;
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.14), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2 }));
+        const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.36, 8), matDarkMetal);
+        hilt.position.y = -0.2;
+        swordGroup.add(blade, guard, hilt);
+        swordGroup.position.set(0.68, -0.68, -1.05);
+        swordGroup.rotation.set(-0.35, 0.15, 0.35);
+
+        // 3) 마법 지팡이 (magic)
+        const magicGroup = new THREE.Group();
+        const staffWood = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 1.45, 8), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 }));
+        const orbMat = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+        turretRig.accentMats.push(orbMat);
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 1), orbMat);
+        orb.position.y = 0.85;
+        const orbGlow = makeGlowSprite(glowPurple, 0.9);
+        orbGlow.position.y = 0.85;
+        magicGroup.add(staffWood, orb, orbGlow);
+        magicGroup.position.set(0.64, -0.72, -1.02);
+        magicGroup.rotation.set(-0.28, 0, 0.18);
+
+        // 4) 활 (bow)
+        const bowGroup = new THREE.Group();
+        const bowArcMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 });
+        const bowArc = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 8, 20, Math.PI), bowArcMat);
+        bowArc.rotation.z = -Math.PI / 2;
+        const bowString = new THREE.Mesh(new THREE.BoxGeometry(0.015, 1.08, 0.015), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+        bowString.position.x = -0.02;
+        const arrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.95, 6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        arrowShaft.rotation.x = Math.PI / 2;
+        arrowShaft.position.set(0.05, 0, -0.25);
+        bowGroup.add(bowArc, bowString, arrowShaft);
+        bowGroup.position.set(0.42, -0.45, -1.05);
+
+        // 5) 창 (spear)
+        const spearGroup = new THREE.Group();
+        const spearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.85, 8), matDarkMetal);
+        spearShaft.rotation.x = Math.PI / 2;
+        const spearTipMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
+        turretRig.accentMats.push(spearTipMat);
+        const spearTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 4), spearTipMat);
+        spearTip.rotation.x = -Math.PI / 2;
+        spearTip.position.z = -1.08;
+        spearGroup.add(spearShaft, spearTip);
+        spearGroup.position.set(0.62, -0.52, -0.88);
+
+        // 6) 원시 둔기 (club)
+        const clubGroup = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85, metalness: 0.1 });
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.95, 8), woodMat);
+        const clubHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), stoneMat);
+        clubHead.position.y = 0.56;
+        clubGroup.add(handle, clubHead);
+        clubGroup.position.set(0.66, -0.66, -0.96);
+        clubGroup.rotation.set(-0.35, 0.1, 0.35);
+
+        turretRig.weapons = {
+          gun: gunGroup, sword: swordGroup, magic: magicGroup,
+          bow: bowGroup, spear: spearGroup, club: clubGroup
+        };
+        Object.keys(turretRig.weapons).forEach((k) => {
+          turretRig.weapons[k].visible = (k === 'gun');
+          turretRig.group.add(turretRig.weapons[k]);
+        });
 
         turretRig.flashLight.position.set(0, -0.3, -1.4);
-        turretRig.group.add(L.pod, R.pod, turretRig.flashLight);
+        turretRig.group.add(turretRig.flashLight);
         camera.add(turretRig.group);
       })();
+
+      function applyWeaponVisualTheme(wKey) {
+        turretRig.activeWeapon = wKey || 'gun';
+        Object.keys(turretRig.weapons).forEach((k) => {
+          turretRig.weapons[k].visible = (k === turretRig.activeWeapon);
+        });
+      }
 
       function syncTurretVisuals(lv) {
         const col = WEAPON_TIERS[Math.min(5, lv)].glow;
@@ -2185,19 +2308,22 @@
       }
 
       function triggerTurretRecoil(both) {
-        if (both) {
-          turretRig.recoilL = 0.22;
-          turretRig.recoilR = 0.22;
-          turretRig.muzzleL.visible = true;
-          turretRig.muzzleR.visible = true;
-        } else {
-          turretRig.altSide *= -1;
-          if (turretRig.altSide < 0) {
+        turretRig.swingAmt = 1.0;
+        if (turretRig.activeWeapon === 'gun') {
+          if (both) {
             turretRig.recoilL = 0.22;
-            turretRig.muzzleL.visible = true;
-          } else {
             turretRig.recoilR = 0.22;
+            turretRig.muzzleL.visible = true;
             turretRig.muzzleR.visible = true;
+          } else {
+            turretRig.altSide *= -1;
+            if (turretRig.altSide < 0) {
+              turretRig.recoilL = 0.22;
+              turretRig.muzzleL.visible = true;
+            } else {
+              turretRig.recoilR = 0.22;
+              turretRig.muzzleR.visible = true;
+            }
           }
         }
         turretRig.flashLight.intensity = 2.6;
@@ -2695,6 +2821,149 @@
         return new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, -Math.cos(yaw) * Math.cos(pitch) * d);
       }
 
+      // 캔버스 텍스처 캐시 (숫자/알파벳/한글 캐릭터용)
+      const labelTexCache = {};
+      function getLabelTexture(ch, bgHex, fgHex = "#ffffff", accentHex = "#fde047") {
+        const key = ch + "|" + bgHex;
+        if (labelTexCache[key]) return labelTexCache[key];
+        const c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 14;
+        ctx.strokeRect(12, 12, 232, 232);
+        // 귀여운 눈썹/반짝임
+        ctx.fillStyle = "rgba(255,255,255,0.16)";
+        ctx.fillRect(24, 24, 208, 42);
+        ctx.fillStyle = fgHex;
+        ctx.font = "900 156px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(ch, 128, 138);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        labelTexCache[key] = tex;
+        return tex;
+      }
+
+      function createThemedEnemyModel(themeKey, tier, powerLv) {
+        if (themeKey === "robot") {
+          return createSpacecraftModel(tier === "midboss" ? "cruiser" : tier, powerLv);
+        }
+        const root = new THREE.Group();
+        const animParts = { engines: [], strobes: [], spinners: [] };
+        const isBoss = tier === "boss";
+        const isMid = tier === "midboss";
+        const scaleMul = isBoss ? 1.85 : (isMid ? 1.38 : (0.95 + Math.min(0.28, (powerLv - 1) * 0.08)));
+
+        if (themeKey === "number" || themeKey === "alpha" || themeKey === "hangul") {
+          const chars = themeKey === "number"
+            ? ["0","1","2","3","4","5","6","7","8","9","+","-","×","÷"]
+            : (themeKey === "alpha"
+              ? ["A","B","C","D","E","F","G","H","K","M","N","R","S","X","Z"]
+              : ["ㄱ","ㄴ","ㄷ","ㄹ","ㅁ","ㅂ","ㅅ","ㅇ","ㅈ","ㅎ","가","나","다"]);
+          const bgPal = themeKey === "number"
+            ? ["#0284c7","#2563eb","#d97706","#7c3aed","#e11d48"]
+            : (themeKey === "alpha"
+              ? ["#059669","#7c3aed","#db2777","#0891b2"]
+              : ["#0f766e","#b45309","#9333ea","#be123c"]);
+          const ch = isBoss ? (themeKey === "number" ? "∑" : (themeKey === "alpha" ? "Ω" : "왕")) : chars[Math.floor(Math.random() * chars.length)];
+          const bg = isBoss ? "#991b1b" : bgPal[Math.floor(Math.random() * bgPal.length)];
+          const tex = getLabelTexture(ch, bg, "#ffffff", isBoss ? "#fde047" : "#67e8f9");
+          const cubeMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.25, roughness: 0.35 });
+          const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 2.1), cubeMat);
+          root.add(body);
+          // 팔/날개 장식
+          const wingMat = new THREE.MeshStandardMaterial({ color: isBoss ? 0xf43f5e : 0xfbbf24, metalness: 0.6, roughness: 0.3 });
+          [-1, 1].forEach(s => {
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.95, 0.45), wingMat);
+            arm.position.set(s * 1.4, -0.1, 0.1);
+            root.add(arm);
+          });
+          if (isBoss || isMid) {
+            const crown = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.12, 8, 20), new THREE.MeshBasicMaterial({ color: isBoss ? 0xfde047 : 0x38bdf8 }));
+            crown.position.y = 1.45;
+            crown.rotation.x = Math.PI / 2;
+            crown.userData.spinAxis = "y";
+            animParts.spinners.push(crown);
+            root.add(crown);
+          }
+          const glow = makeGlowSprite(isBoss ? glowRed : glowGold, 2.4);
+          glow.position.z = -1.2;
+          animParts.engines.push(glow);
+          root.add(glow);
+        } else if (themeKey === "monster") {
+          // 자연 속 생물 몬스터 (슬라임 / 날개 벌레 / 가시 골렘 / 거대 식물 보스)
+          const bodyCol = isBoss ? 0x991b1b : (isMid ? 0xd97706 : [0x22c55e, 0x06b6d4, 0xa855f7, 0x84cc16][Math.floor(Math.random() * 4)]);
+          const bodyMat = new THREE.MeshStandardMaterial({ color: bodyCol, metalness: 0.15, roughness: 0.42, transparent: !isBoss, opacity: 0.94 });
+          const blob = new THREE.Mesh(new THREE.SphereGeometry(1.28, 16, 12), bodyMat);
+          blob.scale.set(1.15, 0.92, 1.0);
+          root.add(blob);
+          // 눈 두 개
+          const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+          const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+          [-1, 1].forEach(s => {
+            const ew = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), eyeWhite);
+            ew.position.set(s * 0.45, 0.25, 1.05);
+            const ep = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), pupilMat);
+            ep.position.set(s * 0.45, 0.25, 1.28);
+            const wing = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 4), new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.6 }));
+            wing.rotation.z = s * -1.2;
+            wing.position.set(s * 1.45, 0.2, 0);
+            root.add(ew, ep, wing);
+          });
+          // 머리 위 뿔/잎사귀
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 6), new THREE.MeshBasicMaterial({ color: isBoss ? 0xfde047 : 0x86efac }));
+          spike.position.y = 1.4;
+          root.add(spike);
+          const aura = makeGlowSprite(isBoss ? glowRed : glowEmerald, 2.5);
+          aura.position.z = -1.1;
+          animParts.engines.push(aura);
+          root.add(aura);
+        } else if (themeKey === "sky") {
+          // 열기구 / 비행기 테마
+          const col = [0xf43f5e, 0xfbbf24, 0x38bdf8, 0xa855f7][Math.floor(Math.random() * 4)];
+          const balloon = new THREE.Mesh(
+            new THREE.SphereGeometry(1.35, 16, 12),
+            new THREE.MeshStandardMaterial({ color: isBoss ? 0x1e293b : col, roughness: 0.45, metalness: 0.15 })
+          );
+          balloon.scale.set(1, 1.22, 1);
+          balloon.position.y = 0.6;
+          const basket = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.6, 0.85), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 }));
+          basket.position.y = -1.15;
+          const stripe = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.08, 6, 20), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          stripe.rotation.x = Math.PI / 2;
+          stripe.position.y = 0.6;
+          stripe.userData.spinAxis = "y";
+          animParts.spinners.push(stripe);
+          root.add(balloon, basket, stripe);
+        } else {
+          // 화염/용암 기사 & 대마왕 (lava)
+          const armor = new THREE.MeshStandardMaterial({ color: isBoss ? 0x18181b : 0x27272a, emissive: 0x991b1b, emissiveIntensity: 0.5, metalness: 0.75, roughness: 0.3 });
+          const torso = new THREE.Mesh(new THREE.OctahedronGeometry(1.42, 0), armor);
+          const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+          core.position.z = 0.95;
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.12, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+          animParts.spinners.push(ring);
+          [-1, 1].forEach(s => {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.35, 6), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+            horn.position.set(s * 0.95, 1.35, 0.2);
+            horn.rotation.z = s * -0.45;
+            root.add(horn);
+          });
+          const fl = makeGlowSprite(glowRed, 3.0);
+          fl.position.z = -1.2;
+          animParts.engines.push(fl);
+          root.add(torso, core, ring, fl);
+        }
+
+        root.scale.setScalar(scaleMul);
+        root.userData.animParts = animParts;
+        return root;
+      }
+
       function spawnEnemy(forcedTier) {
         const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         const stg = STAGES[state.stageIdx] || STAGES[0];
@@ -2731,7 +3000,7 @@
         }[tier];
 
         const powerLv = isBoss ? 5 : (isMid ? 4 : Math.min(5, spec.baseLv + Math.floor(Math.max(0, w - 1) / 2)));
-        const mesh = createSpacecraftModel(modelTier, powerLv);
+        const mesh = createThemedEnemyModel(currentStageTheme.enemy || "robot", modelTier, powerLv);
         if (isMid) {
           mesh.scale.setScalar(1.22);
         }
@@ -2822,10 +3091,28 @@
 
       function spawnBolt(localOff, dir, colorHex, glowTex, speed, dmg, homingTarget, scale, elemKey = null) {
         const isMissile = elemKey === 'missile';
-        const geo = (homingTarget || isMissile)
-          ? new THREE.ConeGeometry(0.18 * scale, 1.15 * scale, 6)
-          : new THREE.CylinderGeometry(0.07 * scale, 0.1 * scale, (elemKey === 'laser' ? 2.6 : 1.55) * scale, 6);
-        geo.rotateX(Math.PI / 2);
+        const wTheme = turretRig.activeWeapon || 'gun';
+        let geo;
+        if (elemKey === 'missile') {
+          geo = new THREE.ConeGeometry(0.19 * scale, 1.2 * scale, 6);
+          geo.rotateX(Math.PI / 2);
+        } else if (wTheme === 'sword') {
+          geo = new THREE.TorusGeometry(0.55 * scale, 0.08 * scale, 6, 14, Math.PI * 0.85);
+          geo.rotateZ(Math.PI * 0.08);
+        } else if (wTheme === 'magic') {
+          geo = new THREE.IcosahedronGeometry(0.28 * scale, 0);
+        } else if (wTheme === 'bow') {
+          geo = new THREE.CylinderGeometry(0.03 * scale, 0.05 * scale, 2.2 * scale, 6);
+          geo.rotateX(Math.PI / 2);
+        } else if (wTheme === 'spear') {
+          geo = new THREE.ConeGeometry(0.11 * scale, 2.4 * scale, 5);
+          geo.rotateX(Math.PI / 2);
+        } else if (wTheme === 'club') {
+          geo = new THREE.DodecahedronGeometry(0.32 * scale, 0);
+        } else {
+          geo = new THREE.CylinderGeometry(0.07 * scale, 0.1 * scale, (elemKey === 'laser' ? 2.6 : 1.55) * scale, 6);
+          geo.rotateX(Math.PI / 2);
+        }
         const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: elemKey ? colorHex : 0xffffff }));
         const glow = makeGlowSprite(glowTex, (elemKey === 'flame' ? 1.55 : 0.98) * scale);
         mesh.add(glow);
@@ -3660,7 +3947,8 @@
         }
 
         const w = WEAPON_TIERS[Math.min(5, state.weaponLevel)];
-        weaponBadge.textContent = state.overdriveTimer > 0 ? `${w.name} ⚡` : w.name;
+        const themedName = `LV.${Math.min(5, state.weaponLevel)} ${currentStageTheme.weaponName || w.name}`;
+        weaponBadge.textContent = state.overdriveTimer > 0 ? `${themedName} ⚡` : themedName;
         weaponBadge.className = 'weapon-tier-badge ' + w.cls;
 
         if (state.maxAmmo === Infinity) {
@@ -3941,6 +4229,26 @@
         turretRig.rightPod.position.z = -0.85 + turretRig.recoilR;
         if (turretRig.recoilL < 0.14) turretRig.muzzleL.visible = false;
         if (turretRig.recoilR < 0.14) turretRig.muzzleR.visible = false;
+        turretRig.swingAmt = Math.max(0, turretRig.swingAmt - dt * 4.5);
+        const sw = Math.sin(turretRig.swingAmt * Math.PI);
+        if (turretRig.weapons.sword) {
+          turretRig.weapons.sword.rotation.set(-0.35 - sw * 0.9, 0.15 + sw * 0.7, 0.35 + sw * 1.15);
+          turretRig.weapons.sword.position.set(0.68 - sw * 0.42, -0.68 + sw * 0.16, -1.05 - sw * 0.25);
+        }
+        if (turretRig.weapons.magic) {
+          turretRig.weapons.magic.rotation.set(-0.28 - sw * 0.35, 0, 0.18 + sw * 0.2);
+          turretRig.weapons.magic.position.y = -0.72 + sw * 0.22;
+        }
+        if (turretRig.weapons.bow) {
+          turretRig.weapons.bow.position.z = -1.05 + sw * 0.22;
+        }
+        if (turretRig.weapons.spear) {
+          turretRig.weapons.spear.position.z = -0.88 - sw * 0.55;
+        }
+        if (turretRig.weapons.club) {
+          turretRig.weapons.club.rotation.set(-0.35 - sw * 1.15, 0.1, 0.35 + sw * 0.35);
+          turretRig.weapons.club.position.z = -0.96 - sw * 0.28;
+        }
         if (turretRig.flashLight.intensity > 0) {
           turretRig.flashLight.intensity = Math.max(0, turretRig.flashLight.intensity - dt * 28);
         }
@@ -4577,6 +4885,13 @@
         state.midSpawned = false;
         state.bossSpawned = false;
         state.wave = state.stageIdx + 1;
+        // 스테이지 진입 시 무기 레벨 & 속성 초기화!
+        state.weaponLevel = 1;
+        state.activeElem = null;
+        state.elemTimer = 0;
+        state.overdriveTimer = 0;
+        syncTurretVisuals(1);
+        applyStageTheme(STAGES[state.stageIdx].id);
         state.spawnTimer = 0.7;
         state.coreTimer = 6.5;
         state.ammoItemTimer = 10.0;
@@ -4734,7 +5049,8 @@
         }
         state.useARCamera = !state.useARCamera;
         arVideo.classList.toggle('active', state.useARCamera);
-        btnModeToggle.textContent = state.useARCamera ? '📷 AR' : '🌌 우주';
+        btnModeToggle.textContent = state.useARCamera ? '📷 AR' : '🌌 테마';
+        applyStageTheme(STAGES[state.stageIdx].id);
       });
 
       btnMute.addEventListener('click', () => {
