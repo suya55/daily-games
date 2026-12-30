@@ -602,25 +602,27 @@
     #eventBanner {
       position: fixed;
       left: 50%;
-      top: 24%;
-      transform: translate(-50%, -50%) scale(0.82);
+      top: 158px;
+      transform: translate(-50%, 0) scale(0.86);
       z-index: 25;
       pointer-events: none;
-      padding: 10px 24px;
+      max-width: min(92vw, 390px);
+      padding: 9px 18px;
       border-radius: 16px;
-      background: rgba(5, 16, 32, 0.92);
+      background: rgba(5, 16, 32, 0.94);
       border: 2px solid var(--gold);
       color: var(--gold-bright);
-      font-size: 1.18rem;
+      font-size: 0.96rem;
       font-weight: 900;
-      white-space: nowrap;
-      box-shadow: 0 0 32px rgba(251, 191, 36, 0.5);
+      text-align: center;
+      line-height: 1.3;
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.5);
       opacity: 0;
       transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1.4, 0.36, 1);
     }
     #eventBanner.show {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      transform: translate(-50%, 0) scale(1);
     }
 
     #popupLayer {
@@ -656,23 +658,28 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
-      padding: 18px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
     }
 
     .terminal-card {
       width: 100%;
       max-width: 396px;
+      margin: auto;
       background: linear-gradient(160deg, rgba(12, 26, 48, 0.95) 0%, rgba(5, 12, 24, 0.98) 100%);
       border: 1.5px solid var(--glass-border);
-      border-radius: 24px;
-      padding: 22px 18px;
+      border-radius: 22px;
+      padding: 15px 15px;
       text-align: center;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 32px rgba(34, 211, 238, 0.18);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 9px;
+      touch-action: pan-y;
     }
 
     .title-main {
@@ -700,13 +707,13 @@
 
     .btn-launch {
       width: 100%;
-      padding: 15px 18px;
-      border-radius: 16px;
+      padding: 12px 16px;
+      border-radius: 15px;
       border: 2px solid #67e8f9;
       background: linear-gradient(135deg, #06b6d4 0%, #2563eb 100%);
       color: #fff;
       font-family: inherit;
-      font-size: 1.06rem;
+      font-size: 0.98rem;
       font-weight: 900;
       cursor: pointer;
       box-shadow: 0 8px 26px rgba(6, 182, 212, 0.45);
@@ -1318,9 +1325,9 @@
   <!-- 1. 타이틀 화면 -->
   <div id="startScreen" class="overlay-backdrop">
     <div class="terminal-card">
-      <div style="font-size:2.4rem; line-height:1;">🛸</div>
-      <h1 class="title-main" style="font-size:clamp(1.3rem,5.2vw,1.7rem);">AR 스페이스 터렛:<br/>지식 왕국 구출 대작전</h1>
-      <p style="font-size:0.8rem; color:#94a3b8; font-weight:700;">
+      <div style="font-size:1.75rem; line-height:1;">🛸</div>
+      <h1 class="title-main" style="font-size:clamp(1.18rem,4.6vw,1.5rem); line-height:1.2;">AR 스페이스 터렛: 지식 왕국 구출</h1>
+      <p style="font-size:0.74rem; color:#94a3b8; font-weight:700;">
         숫자·영어·국어·속담·과학·생물·세계·역사 12단계 RPG 슈팅!
       </p>
 
@@ -1365,10 +1372,9 @@
         </select>
       </div>
 
-      <div class="briefing-box" style="font-size:0.76rem; padding:9px 11px;">
-        <div>🎯 <strong>직접 조준 승부!</strong> 유도 미사일 없음 — 조준점을 정확히 맞춰 격추하세요.</div>
-        <div>⏱️ <strong>황금 코어 퀴즈</strong>는 제한 시간 내에 풀어야 레벨업에 성공합니다!</div>
-        <div>💬 스테이지마다 <strong>캐릭터 스토리 &amp; 중간보스·최종보스</strong>가 등장합니다.</div>
+      <div class="briefing-box" style="font-size:0.72rem; line-height:1.42; padding:8px 10px; gap:4px;">
+        <div>🎯 <strong>직접 조준 &amp; 광역기</strong> · ⏱️ <strong>황금 코어 퀴즈 레벨업</strong></div>
+        <div>💬 <strong>12개 테마 왕국</strong>(6종 무기 · 중간/최종보스 · 멀티플레이)</div>
       </div>
 
       <button id="btnStartAR" class="btn-launch" type="button">
@@ -3670,8 +3676,15 @@
       function showBanner(msg) {
         eventBanner.textContent = msg;
         eventBanner.classList.add('show');
+        // 배너가 떠 있는 동안 코칭 말풍선은 잠시 숨겨서 절대 겹치지 않게 함!
+        coachBubble.classList.remove('show');
         clearTimeout(bannerTimer);
-        bannerTimer = setTimeout(() => eventBanner.classList.remove('show'), 1650);
+        bannerTimer = setTimeout(() => {
+          eventBanner.classList.remove('show');
+          if (state.coachActive && state.phase === 'PLAYING') {
+            coachBubble.classList.add('show');
+          }
+        }, 1650);
       }
 
       /* ======================================================================
@@ -4510,7 +4523,7 @@
         if (state.coachBeepCooldown > 0) state.coachBeepCooldown -= dt;
 
         // 최고 무기 등급이 아니고, 업그레이드가 필요한 시점 판정
-        const behindWave = state.wave > state.weaponLevel;
+        const behindWave = state.wave > state.weaponLevel && state.timeSinceUpgrade > 6;
         const longIdleUpgrade = state.timeSinceUpgrade > 14 && state.weaponLevel < 5;
         const lowShieldBoost = state.shield < 60 && state.weaponLevel < 4 && state.timeSinceUpgrade > 8;
         const coreWaitingLong = cores.length > 0 && state.timeSinceUpgrade > 7 && state.weaponLevel < 5;
@@ -4530,7 +4543,9 @@
             state.coachMsgIdx++;
             coachMainText.textContent = pick.main;
             coachSubText.textContent = pick.sub;
-            coachBubble.classList.add('show');
+            if (!eventBanner.classList.contains('show')) {
+              coachBubble.classList.add('show');
+            }
             if (state.coachBeepCooldown <= 0) {
               SFX.playChime([659, 880, 1174]);
               state.coachBeepCooldown = 8.5;
