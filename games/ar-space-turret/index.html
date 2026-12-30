@@ -6,6 +6,9 @@
   <title>AR 스페이스 터렛: 구구단 디펜스</title>
   <!-- Three.js r128 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- PeerJS (WebRTC P2P 멀티플레이어) & QRCodeJS (QR 초대 코드) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <style>
     /* ==========================================================================
        1. 디자인 토큰 및 기본 리셋 (Aerospace Glassmorphism HUD)
@@ -950,6 +953,111 @@
       text-shadow: 0 0 24px rgba(56, 189, 248, 0.95), 0 0 42px rgba(253, 224, 71, 0.75);
     }
     #warpLabel.active { opacity: 1; }
+
+    /* 멀티플레이어 (P2P 로컬 Wi-Fi / QR 초대) UI */
+    .btn-mp-secondary {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(56, 189, 248, 0.6);
+      background: rgba(12, 34, 64, 0.85);
+      color: #7dd3fc;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .mp-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(148, 163, 184, 0.38);
+      background: rgba(8, 18, 36, 0.92);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 800;
+      text-align: center;
+    }
+    .mp-code-box {
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      color: #fde047;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px dashed rgba(253, 224, 71, 0.55);
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+    #mpQrBox {
+      display: grid;
+      place-items: center;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 8px;
+      margin: 0 auto;
+      width: fit-content;
+    }
+    .mp-live-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(5, 14, 30, 0.82);
+      border: 1px solid rgba(253, 224, 71, 0.45);
+      color: #fef9c3;
+      font-size: 0.68rem;
+      font-weight: 900;
+    }
+    .mp-board {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      text-align: left;
+    }
+    .mp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+    .mp-row.winner {
+      border-color: rgba(253, 224, 71, 0.85);
+      background: rgba(113, 63, 18, 0.35);
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.28);
+    }
+    .mp-row .mp-meta {
+      display: block;
+      font-size: 0.68rem;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+    .mp-row .mp-score {
+      color: #fde047;
+      font-size: 1.02rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .mp-tab-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .mp-status {
+      font-size: 0.74rem;
+      color: #93c5fd;
+      font-weight: 700;
+      min-height: 18px;
+    }
   </style>
 </head>
 <body>
@@ -1043,6 +1151,7 @@
           <button id="btnMute" class="mini-ctrl-btn" type="button">🔊</button>
         </div>
       </div>
+      <div id="mpLiveBar" class="mp-live-bar hidden"></div>
     </div>
 
     <div class="bottom-controls">
@@ -1103,7 +1212,10 @@
       </div>
 
       <button id="btnStartAR" class="btn-launch" type="button">
-        🚀 모험 출격 시작
+        🚀 혼자서 출격 시작
+      </button>
+      <button id="btnOpenMp" class="btn-mp-secondary" type="button">
+        🤝 멀티플레이 (방 만들기 / 초대·참가)
       </button>
     </div>
   </div>
@@ -1177,8 +1289,65 @@
         <div class="stat-tile"><span>격추한 함선</span><strong id="vicKills">0대</strong></div>
         <div class="stat-tile"><span>해결한 문제</span><strong id="vicSolved">0문제</strong></div>
       </div>
+      <div id="vicMpBoard" class="mp-board hidden"></div>
       <button id="btnPlayAgain" class="btn-launch" type="button">
         🚀 처음부터 다시 출격
+      </button>
+    </div>
+  </div>
+
+  <!-- 5-1. 멀티플레이 P2P 로비 (방 만들기 / QR 초대 / 참가) -->
+  <div id="mpModal" class="overlay-backdrop hidden" style="z-index:42;">
+    <div class="terminal-card">
+      <div style="font-size:1.15rem; font-weight:900; color:#7dd3fc;">🤝 멀티플레이 P2P 로비</div>
+      <p style="font-size:0.74rem; color:#94a3b8; line-height:1.4;">
+        같은 Wi-Fi·핫스팟에서는 <strong>WebRTC P2P 로컬 통신</strong>으로 직접 연결됩니다!<br/>
+        적기와 보스는 함께 협업하고, 퀴즈는 <strong>각자 고른 학년 수준</strong>으로 출제됩니다.
+      </p>
+
+      <input id="mpNickInput" class="mp-input" type="text" maxlength="10" placeholder="닉네임 입력 (예: 아빠, 아들)" />
+
+      <div class="mp-tab-row">
+        <button id="btnMpCreate" class="diff-btn active" type="button">방 만들기</button>
+        <button id="btnMpJoinTab" class="diff-btn" type="button">방 참가</button>
+      </div>
+
+      <div id="mpHostPane" style="display:flex; flex-direction:column; gap:8px;">
+        <div id="mpRoomCode" class="mp-code-box">----</div>
+        <div id="mpQrBox" class="hidden"></div>
+        <button id="btnMpCopyLink" class="btn-mp-secondary" type="button" style="padding:8px 12px; font-size:0.8rem;">
+          🔗 초대 링크 복사
+        </button>
+      </div>
+
+      <div id="mpJoinPane" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
+        <input id="mpCodeInput" class="mp-input" type="text" maxlength="6" placeholder="방 코드 4자리 입력" style="text-transform:uppercase; letter-spacing:0.15em;" />
+        <button id="btnMpConnect" class="btn-launch" type="button" style="padding:10px 14px; font-size:0.9rem;">
+          🔌 방에 연결하기
+        </button>
+      </div>
+
+      <div id="mpStatus" class="mp-status">연결 대기 중...</div>
+      <div id="mpRoster" class="mp-board"></div>
+
+      <button id="btnMpStart" class="btn-launch hidden" type="button">
+        🚀 다 함께 출격하기
+      </button>
+      <button id="btnMpClose" type="button" style="background:transparent; border:1px solid rgba(148,163,184,0.4); color:#cbd5e1; border-radius:12px; padding:8px 12px; font-family:inherit; font-size:0.8rem; font-weight:800; cursor:pointer;">
+        닫기
+      </button>
+    </div>
+  </div>
+
+  <!-- 5-2. 스테이지 클리어 멀티플레이 점수 비교 모달 -->
+  <div id="stageResultModal" class="overlay-backdrop hidden" style="z-index:43;">
+    <div class="terminal-card">
+      <div style="font-size:2.4rem;">🏆</div>
+      <h2 id="srTitle" style="font-size:1.3rem; font-weight:900; color:#fde047;">STAGE 1 클리어 결과</h2>
+      <p id="srWinnerText" style="font-size:0.84rem; color:#7dd3fc; font-weight:800;"></p>
+      <div id="srBoard" class="mp-board"></div>
+      <button id="btnSrNext" class="btn-launch" type="button">
+        🚀 다음 스테이지 워프 →
       </button>
     </div>
   </div>
@@ -1656,6 +1825,7 @@
         elemItemTimer: 9,
         emptyBeepCd: 0,
         score: 0,
+        stageScore: 0,
         wave: 1,
         weaponLevel: 1,
         overdriveTimer: 0,
@@ -3298,6 +3468,8 @@
                 showBanner('⚡ 실드 완전 회복 + 하이퍼 오버드라이브!');
               }
               state.score += 350;
+              state.stageScore += 350;
+              mpSyncMe();
               updateHUD();
               quizModal.classList.add('hidden');
               state.phase = 'PLAYING';
@@ -3847,6 +4019,9 @@
               const e = enemies[ei];
               if (p.mesh.position.distanceTo(e.mesh.position) < e.radius) {
                 e.hp -= p.dmg;
+                if (mp.active && (e.isBoss || e.isMidBoss)) {
+                  mpBroadcast({ type: 'boss_dmg', dmg: p.dmg });
+                }
                 if (p.elemKey === 'ice') {
                   e.freezeTimer = 2.6;
                 } else if (p.elemKey === 'missile') {
@@ -3874,8 +4049,11 @@
                   const big = e.tier === 'cruiser' || e.isMidBoss || e.isBoss;
                   spawnDamagePopup(e.mesh.position, `+${e.score}`, '#fde047');
                   state.score += e.score;
+                  state.stageScore += e.score;
                   state.kills++;
                   state.stageKills++;
+                  mpSyncMe();
+                  if (mp.active) mpBroadcast({ type: 'coop_kill' });
                   enemies.splice(ei, 1);
                   triggerEnemyDeath(e, p.elemKey);
 
@@ -3886,6 +4064,12 @@
                     showBanner(`🎉 ${stg.name} 클리어!`);
                     updateHUD();
                     showDialogue(stg.clear, () => {
+                      if (mp.active) {
+                        if (mp.isHost) {
+                          showStageResultModal(stg.name, state.stageIdx + 1, true);
+                        }
+                        return;
+                      }
                       if (state.stageIdx + 1 >= STAGES.length) {
                         showVictory();
                       } else {
@@ -4229,6 +4413,7 @@
       function enterStage(idx) {
         state.stageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
         state.stageKills = 0;
+        state.stageScore = 0;
         state.stagePhase = 'normal';
         state.midSpawned = false;
         state.bossSpawned = false;
@@ -4269,6 +4454,13 @@
         document.getElementById('vicDiff').textContent = (DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3).label;
         document.getElementById('vicKills').textContent = `${state.kills}대`;
         document.getElementById('vicSolved').textContent = `${state.solvedCount}문제`;
+        if (mp.active) {
+          ensureMyMpRecord();
+          vicMpBoard.classList.remove('hidden');
+          renderBoardInto(vicMpBoard, Object.values(mp.players), 'score');
+        } else {
+          vicMpBoard.classList.add('hidden');
+        }
         victoryScreen.classList.remove('hidden');
         SFX.playChime([523.25, 659.25, 783.99, 1046.5, 1318.5]);
       }
@@ -4285,6 +4477,7 @@
         state.elemTimer = 0;
         state.emptyBeepCd = 0;
         state.score = 0;
+        state.stageScore = 0;
         state.weaponLevel = 1;
         state.overdriveTimer = 0;
         state.kills = 0;
@@ -4405,8 +4598,342 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
 
+      /* ======================================================================
+         17. 멀티플레이어 P2P 엔진 (PeerJS WebRTC 로컬 Wi-Fi/핫스팟 직접 통신 + QR 초대)
+         ====================================================================== */
+      const mpModal = document.getElementById('mpModal');
+      const btnOpenMp = document.getElementById('btnOpenMp');
+      const btnMpCreate = document.getElementById('btnMpCreate');
+      const btnMpJoinTab = document.getElementById('btnMpJoinTab');
+      const mpHostPane = document.getElementById('mpHostPane');
+      const mpJoinPane = document.getElementById('mpJoinPane');
+      const mpNickInput = document.getElementById('mpNickInput');
+      const mpRoomCodeEl = document.getElementById('mpRoomCode');
+      const mpQrBox = document.getElementById('mpQrBox');
+      const btnMpCopyLink = document.getElementById('btnMpCopyLink');
+      const mpCodeInput = document.getElementById('mpCodeInput');
+      const btnMpConnect = document.getElementById('btnMpConnect');
+      const mpStatus = document.getElementById('mpStatus');
+      const mpRoster = document.getElementById('mpRoster');
+      const btnMpStart = document.getElementById('btnMpStart');
+      const btnMpClose = document.getElementById('btnMpClose');
+      const mpLiveBar = document.getElementById('mpLiveBar');
+      const stageResultModal = document.getElementById('stageResultModal');
+      const srTitle = document.getElementById('srTitle');
+      const srWinnerText = document.getElementById('srWinnerText');
+      const srBoard = document.getElementById('srBoard');
+      const btnSrNext = document.getElementById('btnSrNext');
+      const vicMpBoard = document.getElementById('vicMpBoard');
+
+      const mp = {
+        active: false,
+        isHost: false,
+        roomCode: '',
+        peer: null,
+        myId: 'local-' + Math.random().toString(36).slice(2, 8),
+        conns: [], // host: guest conns; guest: [hostConn]
+        players: {}, // id -> { id, nick, grade, score, stageScore, kills, solved, stageWins }
+        pendingNextStageIdx: null
+      };
+
+      function getMyNick() {
+        const raw = (mpNickInput.value || '').trim();
+        return raw || (mp.isHost ? '아빠' : '아들');
+      }
+
+      function getMyGradeLabel() {
+        return (DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3).label;
+      }
+
+      function ensureMyMpRecord() {
+        mp.players[mp.myId] = mp.players[mp.myId] || {
+          id: mp.myId, nick: getMyNick(), grade: getMyGradeLabel(),
+          score: state.score, stageScore: state.stageScore || 0,
+          kills: state.kills, solved: state.solvedCount, stageWins: 0
+        };
+        const me = mp.players[mp.myId];
+        me.nick = getMyNick();
+        me.grade = getMyGradeLabel();
+        me.score = state.score;
+        me.stageScore = state.stageScore || 0;
+        me.kills = state.kills;
+        me.solved = state.solvedCount;
+        return me;
+      }
+
+      function mpBroadcast(msg) {
+        if (!mp.active) return;
+        mp.conns.forEach((c) => {
+          try { if (c.open) c.send(msg); } catch (e) {}
+        });
+      }
+
+      function mpSyncMe() {
+        if (!mp.active) return;
+        const me = ensureMyMpRecord();
+        mpBroadcast({ type: 'player_sync', player: me });
+        renderMpLiveBar();
+      }
+
+      function renderMpRoster() {
+        const list = Object.values(mp.players);
+        mpRoster.innerHTML = '';
+        list.forEach((pl, i) => {
+          const row = document.createElement('div');
+          row.className = 'mp-row' + (i === 0 ? ' winner' : '');
+          row.innerHTML = `<span>${pl.id === mp.myId ? '⭐ ' : ''}${pl.nick}<span class="mp-meta">학년: ${pl.grade}</span></span><span class="mp-score">${pl.id === mp.myId ? '나' : '연결됨'}</span>`;
+          mpRoster.appendChild(row);
+        });
+      }
+
+      function renderMpLiveBar() {
+        if (!mp.active) {
+          mpLiveBar.classList.add('hidden');
+          return;
+        }
+        ensureMyMpRecord();
+        const sorted = Object.values(mp.players).sort((a, b) => b.score - a.score);
+        mpLiveBar.classList.remove('hidden');
+        mpLiveBar.innerHTML = sorted
+          .map((pl, idx) => `${idx === 0 ? '👑' : '•'} ${pl.nick}(${pl.grade}) <strong>${pl.score}</strong>`)
+          .join(' &nbsp;|&nbsp; ');
+      }
+
+      function renderBoardInto(container, playersArr, scoreKey = 'score') {
+        container.innerHTML = '';
+        const sorted = playersArr.slice().sort((a, b) => (b[scoreKey] || 0) - (a[scoreKey] || 0));
+        sorted.forEach((pl, idx) => {
+          const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `${idx + 1}.`));
+          const row = document.createElement('div');
+          row.className = 'mp-row' + (idx === 0 ? ' winner' : '');
+          row.innerHTML = `<span>${medal} ${pl.nick} (${pl.grade})<span class="mp-meta">격추 ${pl.kills} · 퀴즈 ${pl.solved} · 스테이지 우승 ${pl.stageWins || 0}</span></span><span class="mp-score">${pl[scoreKey] || 0}점</span>`;
+          container.appendChild(row);
+        });
+        return sorted[0] || null;
+      }
+
+      function handleMpMessage(msg, fromConn) {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'player_sync' && msg.player) {
+          mp.players[msg.player.id] = msg.player;
+          if (mp.isHost) {
+            mp.conns.forEach(c => { if (c !== fromConn && c.open) c.send(msg); });
+          }
+          renderMpRoster();
+          renderMpLiveBar();
+        } else if (msg.type === 'start_game') {
+          mpModal.classList.add('hidden');
+          stageSelect.value = String(msg.stageIdx || 0);
+          Object.values(mp.players).forEach(pl => { pl.score = 0; pl.stageScore = 0; pl.kills = 0; pl.solved = 0; pl.stageWins = 0; });
+          launchAR();
+        } else if (msg.type === 'coop_kill') {
+          if (mp.isHost) {
+            mp.conns.forEach(c => { if (c !== fromConn && c.open) c.send(msg); });
+          }
+          state.stageKills++;
+          updateHUD();
+        } else if (msg.type === 'boss_dmg') {
+          if (mp.isHost) {
+            mp.conns.forEach(c => { if (c !== fromConn && c.open) c.send(msg); });
+          }
+          const boss = enemies.find(e => e.isBoss || e.isMidBoss);
+          if (boss) {
+            boss.hp = Math.max(0.5, boss.hp - (msg.dmg || 1));
+            spawnDamagePopup(boss.mesh.position, `🤝 -${Math.round((msg.dmg || 1) * 10)}`, '#7dd3fc');
+          }
+        } else if (msg.type === 'stage_result') {
+          if (msg.players) mp.players = msg.players;
+          showStageResultModal(msg.stageName, msg.nextStageIdx, false);
+        } else if (msg.type === 'advance_stage') {
+          stageResultModal.classList.add('hidden');
+          const nextStg = STAGES[msg.nextStageIdx];
+          if (nextStg) {
+            playTimeWarp(`🚀 ${nextStg.icon} ${nextStg.name} 워프!`, () => enterStage(msg.nextStageIdx));
+          } else {
+            showVictory();
+          }
+        } else if (msg.type === 'victory') {
+          if (msg.players) mp.players = msg.players;
+          stageResultModal.classList.add('hidden');
+          showVictory();
+        }
+      }
+
+      function setupConn(conn) {
+        if (!mp.conns.includes(conn)) mp.conns.push(conn);
+        conn.on('open', () => {
+          mp.active = true;
+          ensureMyMpRecord();
+          conn.send({ type: 'player_sync', player: mp.players[mp.myId] });
+          mpStatus.textContent = mp.isHost
+            ? `✅ ${mp.conns.length}명 연결됨! 함께 출격할 수 있어요.`
+            : '✅ 방에 연결되었습니다! 방장이 출격하면 시작됩니다.';
+          if (mp.isHost) btnMpStart.classList.remove('hidden');
+          renderMpRoster();
+          renderMpLiveBar();
+        });
+        conn.on('data', (data) => handleMpMessage(data, conn));
+        conn.on('close', () => {
+          mp.conns = mp.conns.filter(c => c !== conn);
+          mpStatus.textContent = mp.conns.length > 0 ? `연결됨: ${mp.conns.length}명` : '상대방 연결이 끊어졌습니다.';
+          renderMpLiveBar();
+        });
+      }
+
+      function destroyPeer() {
+        try { if (mp.peer) mp.peer.destroy(); } catch (e) {}
+        mp.peer = null;
+        mp.conns = [];
+      }
+
+      function createMpRoom() {
+        if (typeof window.Peer === 'undefined') {
+          mpStatus.textContent = '⚠️ P2P 라이브러리를 불러오는 중입니다. 잠시 후 다시 눌러주세요.';
+          return;
+        }
+        destroyPeer();
+        mp.isHost = true;
+        mp.active = false;
+        mp.players = {};
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        mp.roomCode = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+        mpRoomCodeEl.textContent = mp.roomCode;
+        mpStatus.textContent = '방 생성 중... (로컬 Wi-Fi/P2P 대기)';
+        btnMpStart.classList.add('hidden');
+        ensureMyMpRecord();
+        renderMpRoster();
+
+        const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${mp.roomCode}`;
+        mpQrBox.innerHTML = '';
+        if (typeof window.QRCode !== 'undefined') {
+          mpQrBox.classList.remove('hidden');
+          new window.QRCode(mpQrBox, { text: inviteUrl, width: 132, height: 132, correctLevel: window.QRCode.CorrectLevel.M });
+        }
+
+        const peerId = `ar-turret-${mp.roomCode}`;
+        mp.peer = new window.Peer(peerId);
+        mp.peer.on('open', () => {
+          mpStatus.textContent = `📡 방 코드 [${mp.roomCode}] 준비 완료! QR 스캔이나 링크로 초대하세요.`;
+        });
+        mp.peer.on('connection', (conn) => setupConn(conn));
+        mp.peer.on('error', (err) => {
+          mpStatus.textContent = `⚠️ 연결 오류: ${err && err.type ? err.type : '네트워크 확인 필요'}`;
+        });
+      }
+
+      function joinMpRoom(rawCode) {
+        const code = (rawCode || '').trim().toUpperCase();
+        if (!code || code.length < 4) {
+          mpStatus.textContent = '방 코드 4자리를 입력해 주세요!';
+          return;
+        }
+        if (typeof window.Peer === 'undefined') {
+          mpStatus.textContent = '⚠️ P2P 라이브러리를 불러오는 중입니다. 잠시 후 다시 눌러주세요.';
+          return;
+        }
+        destroyPeer();
+        mp.isHost = false;
+        mp.roomCode = code;
+        mp.players = {};
+        mpStatus.textContent = `[${code}] 방에 연결 중...`;
+        ensureMyMpRecord();
+        renderMpRoster();
+
+        mp.peer = new window.Peer();
+        mp.peer.on('open', () => {
+          const conn = mp.peer.connect(`ar-turret-${code}`, { reliable: true });
+          setupConn(conn);
+        });
+        mp.peer.on('error', (err) => {
+          mpStatus.textContent = `⚠️ 방을 찾을 수 없습니다: ${err && err.type ? err.type : code}`;
+        });
+      }
+
+      function showStageResultModal(stageName, nextStageIdx, isHostTrigger) {
+        ensureMyMpRecord();
+        mp.pendingNextStageIdx = nextStageIdx;
+        srTitle.textContent = `🏆 ${stageName} 클리어 결과`;
+        const winner = renderBoardInto(srBoard, Object.values(mp.players), 'stageScore');
+        if (winner && isHostTrigger) {
+          winner.stageWins = (winner.stageWins || 0) + 1;
+        }
+        srWinnerText.textContent = winner
+          ? `이번 스테이지 1등: 👑 ${winner.nick} (${winner.stageScore || 0}점)!`
+          : '';
+        btnSrNext.textContent = nextStageIdx >= STAGES.length
+          ? '👑 최종 결과 보기 →'
+          : (mp.isHost ? '🚀 다 함께 다음 스테이지 워프 →' : '방장이 다음 스테이지 시작 대기 중...');
+        btnSrNext.disabled = !mp.isHost;
+        stageResultModal.classList.remove('hidden');
+
+        if (isHostTrigger && mp.isHost) {
+          mpBroadcast({ type: 'stage_result', stageName, nextStageIdx, players: mp.players });
+        }
+      }
+
+      btnSrNext.addEventListener('click', () => {
+        if (!mp.isHost) return;
+        const nextIdx = mp.pendingNextStageIdx;
+        stageResultModal.classList.add('hidden');
+        if (nextIdx >= STAGES.length) {
+          mpBroadcast({ type: 'victory', players: mp.players });
+          showVictory();
+        } else {
+          mpBroadcast({ type: 'advance_stage', nextStageIdx: nextIdx });
+          const nextStg = STAGES[nextIdx];
+          playTimeWarp(`🚀 ${nextStg.icon} ${nextStg.name} 워프!`, () => enterStage(nextIdx));
+        }
+      });
+
+      btnOpenMp.addEventListener('click', () => {
+        mpModal.classList.remove('hidden');
+        if (!mp.roomCode && mp.isHost !== false) {
+          btnMpCreate.click();
+        }
+      });
+      btnMpCreate.addEventListener('click', () => {
+        btnMpCreate.classList.add('active');
+        btnMpJoinTab.classList.remove('active');
+        mpHostPane.classList.remove('hidden');
+        mpJoinPane.classList.add('hidden');
+        createMpRoom();
+      });
+      btnMpJoinTab.addEventListener('click', () => {
+        btnMpJoinTab.classList.add('active');
+        btnMpCreate.classList.remove('active');
+        mpJoinPane.classList.remove('hidden');
+        mpHostPane.classList.add('hidden');
+        btnMpStart.classList.add('hidden');
+      });
+      btnMpConnect.addEventListener('click', () => joinMpRoom(mpCodeInput.value));
+      btnMpCopyLink.addEventListener('click', async () => {
+        const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${mp.roomCode}`;
+        try {
+          await navigator.clipboard.writeText(inviteUrl);
+          mpStatus.textContent = '✅ 초대 링크를 복사했습니다! 카톡/문자로 공유하세요.';
+        } catch (e) {
+          mpStatus.textContent = inviteUrl;
+        }
+      });
+      btnMpStart.addEventListener('click', () => {
+        const idx = parseInt(stageSelect.value || '0', 10) || 0;
+        Object.values(mp.players).forEach(pl => { pl.score = 0; pl.stageScore = 0; pl.kills = 0; pl.solved = 0; pl.stageWins = 0; });
+        mpBroadcast({ type: 'start_game', stageIdx: idx });
+        mpModal.classList.add('hidden');
+        launchAR();
+      });
+      btnMpClose.addEventListener('click', () => mpModal.classList.add('hidden'));
+
       window.onload = function () {
         requestAnimationFrame(animate);
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = params.get('room');
+        if (roomParam) {
+          mpCodeInput.value = roomParam.toUpperCase();
+          mpModal.classList.remove('hidden');
+          btnMpJoinTab.click();
+          mpStatus.textContent = `초대받은 방 [${roomParam.toUpperCase()}]! 닉네임을 적고 연결하세요.`;
+        }
       };
     })();
   </script>
