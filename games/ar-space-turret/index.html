@@ -696,6 +696,194 @@
     }
     .stat-tile span { font-size: 0.72rem; color: #94a3b8; font-weight: 700; }
     .stat-tile strong { font-size: 1.25rem; font-weight: 900; color: var(--gold-bright); }
+
+    /* 난이도 & 시작 스테이지 선택 UI */
+    .option-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+    }
+    .option-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #93c5fd;
+      letter-spacing: 0.04em;
+    }
+    .diff-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .diff-btn {
+      padding: 8px 6px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.75);
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+    .diff-btn:active { transform: scale(0.95); }
+    .diff-btn.active {
+      color: #071222;
+      border-color: #fde047;
+      background: linear-gradient(135deg, #fbbf24, #fde047);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+    }
+    .stage-select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(56, 189, 248, 0.4);
+      background: rgba(8, 20, 40, 0.92);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+
+    /* 퀴즈 제한 시간 타이머 바 */
+    .quiz-timer-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .quiz-timer-track {
+      flex: 1;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(253, 224, 71, 0.35);
+      overflow: hidden;
+    }
+    #quizTimerFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #34d399, #fde047);
+      transition: width 0.08s linear, background 0.2s ease;
+    }
+    #quizTimerFill.danger {
+      background: linear-gradient(90deg, #e11d48, #fb923c);
+    }
+    #quizTimerText {
+      min-width: 40px;
+      text-align: right;
+      font-size: 0.84rem;
+      font-weight: 900;
+      color: #fde047;
+    }
+    .quiz-eq-box.text-q {
+      font-size: clamp(1.05rem, 3.8vw, 1.32rem);
+      line-height: 1.38;
+      padding: 14px 12px;
+    }
+    .quiz-btn.text-opt {
+      font-size: clamp(0.88rem, 3vw, 1.05rem);
+      padding: 13px 8px;
+      line-height: 1.25;
+    }
+
+    /* RPG 하단 스토리 대사 박스 */
+    #rpgDialog {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px 14px max(22px, env(safe-area-inset-bottom));
+      background: radial-gradient(circle at 50% 60%, rgba(2, 6, 23, 0.22), rgba(2, 6, 23, 0.72));
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+    }
+    .rpg-box {
+      width: min(100%, 520px);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 14px 14px 12px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(10, 22, 46, 0.96), rgba(4, 10, 24, 0.98));
+      border: 2px solid rgba(56, 189, 248, 0.72);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(34, 211, 238, 0.28);
+      cursor: pointer;
+    }
+    .rpg-box.boss-tone {
+      border-color: rgba(244, 63, 94, 0.85);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.7), 0 0 26px rgba(244, 63, 94, 0.42);
+    }
+    .rpg-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      background: rgba(30, 41, 59, 0.9);
+      border: 2px solid rgba(253, 224, 71, 0.65);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+    .rpg-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .rpg-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .rpg-speaker {
+      font-size: 0.78rem;
+      font-weight: 900;
+      color: #fde047;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(253, 224, 71, 0.14);
+      border: 1px solid rgba(253, 224, 71, 0.35);
+    }
+    .rpg-speaker.enemy {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.5);
+    }
+    .rpg-step {
+      font-size: 0.68rem;
+      color: #94a3b8;
+      font-weight: 800;
+    }
+    .rpg-text {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.45;
+      min-height: 2.8em;
+    }
+    .rpg-next {
+      align-self: flex-end;
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: #38bdf8;
+      animation: beaconBounce 0.7s ease-in-out infinite alternate;
+    }
+    .stage-goal-badge {
+      font-size: 0.66rem;
+      font-weight: 900;
+      color: #fde047;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(253, 224, 71, 0.35);
+      border-radius: 999px;
+      padding: 3px 9px;
+      white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -763,7 +951,7 @@
 
         <div class="glass-pill">
           <div class="telemetry-stat">
-            <small>WAVE</small>
+            <small>STAGE</small>
             <strong id="waveText" style="color:#67e8f9;">1</strong>
           </div>
           <div class="telemetry-stat">
@@ -774,9 +962,13 @@
       </div>
 
       <div class="hud-row">
-        <div id="weaponBadge" class="weapon-tier-badge">LV.1 프리시전 레이저</div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <div id="weaponBadge" class="weapon-tier-badge">LV.1 프리시전 레이저</div>
+          <div id="stageGoalBadge" class="stage-goal-badge">덧셈 나라 · 0/5</div>
+        </div>
         <div class="mini-ctrl-group">
-          <button id="btnRecenter" class="mini-ctrl-btn" type="button">🎯 시점 정렬</button>
+          <button id="btnGyro" class="mini-ctrl-btn" type="button">🧭 자이로</button>
+          <button id="btnRecenter" class="mini-ctrl-btn" type="button">🎯 정렬</button>
           <button id="btnModeToggle" class="mini-ctrl-btn" type="button">🌌 우주</button>
           <button id="btnMute" class="mini-ctrl-btn" type="button">🔊</button>
         </div>
@@ -797,58 +989,140 @@
   <!-- 1. 타이틀 화면 -->
   <div id="startScreen" class="overlay-backdrop">
     <div class="terminal-card">
-      <div style="font-size:2.9rem; line-height:1;">🛸</div>
-      <h1 class="title-main">AR 스페이스 터렛:<br/>구구단 디펜스</h1>
-      <p style="font-size:0.84rem; color:#94a3b8; font-weight:700;">
-        실제 공간으로 침공하는 3D 우주 함대를 격추하라!
+      <div style="font-size:2.4rem; line-height:1;">🛸</div>
+      <h1 class="title-main" style="font-size:clamp(1.3rem,5.2vw,1.7rem);">AR 스페이스 터렛:<br/>지식 왕국 구출 대작전</h1>
+      <p style="font-size:0.8rem; color:#94a3b8; font-weight:700;">
+        숫자 → 영어 → 국어 → 역사 나라를 구하는 3D RPG 슈팅!
       </p>
 
-      <div class="briefing-box">
-        <div>📷 <strong>카메라 &amp; 자이로</strong>로 방 안 사방을 둘러보며 조준하세요. (PC에서는 화면 드래그로 회전!)</div>
-        <div>📡 <strong>360° 레이더</strong>와 화면 가장자리 <strong>위협 화살표</strong>로 접근하는 적기를 파악하세요.</div>
-        <div>⚡ 황금빛 <strong>양자 자이로 코어</strong>를 맞추면 <strong>구구단 업그레이드 터미널</strong>이 열립니다!</div>
-        <div>🔥 5단계 무기 진화: <strong>레이저 → 트윈 플라즈마 → 트리플 블래스터 → 쿼드 유도 미사일 → 하이퍼 노바</strong></div>
+      <div class="option-group">
+        <div class="option-label">난이도 선택</div>
+        <div class="diff-row">
+          <button type="button" class="diff-btn" data-diff="easy">쉬움</button>
+          <button type="button" class="diff-btn active" data-diff="normal">보통</button>
+          <button type="button" class="diff-btn" data-diff="hard">어려움</button>
+        </div>
+      </div>
+
+      <div class="option-group">
+        <div class="option-label">출발 스테이지 (초3~5 수준)</div>
+        <select id="stageSelect" class="stage-select">
+          <option value="0">1. 숫자 · 덧셈 나라 (빠른 입문 · 보스 1)</option>
+          <option value="1">2. 숫자 · 뺄셈 나라 (보스 1)</option>
+          <option value="2">3. 숫자 · 곱셈 나라 (중간보스 + 최종보스)</option>
+          <option value="3">4. 숫자 · 나눗셈 나라 (중간보스 + 최종보스)</option>
+          <option value="4">5. 영어 · 기초 영어 마을 (중간보스 + 최종보스)</option>
+          <option value="5">6. 영어 · 심화 영어 성채 (중간보스 + 최종보스)</option>
+          <option value="6">7. 국어 · 맞춤법 숲 (중간보스 + 최종보스)</option>
+          <option value="7">8. 역사 · 시간 왕궁 (중간보스 + 최종보스)</option>
+        </select>
+      </div>
+
+      <div class="briefing-box" style="font-size:0.76rem; padding:9px 11px;">
+        <div>🎯 <strong>직접 조준 승부!</strong> 유도 미사일 없음 — 조준점을 정확히 맞춰 격추하세요.</div>
+        <div>⏱️ <strong>황금 코어 퀴즈</strong>는 제한 시간 내에 풀어야 레벨업에 성공합니다!</div>
+        <div>💬 스테이지마다 <strong>캐릭터 스토리 &amp; 중간보스·최종보스</strong>가 등장합니다.</div>
       </div>
 
       <button id="btnStartAR" class="btn-launch" type="button">
-        🚀 출격 시작
+        🚀 모험 출격 시작
       </button>
     </div>
   </div>
 
-  <!-- 2. 구구단 전술 무기 업그레이드 터미널 -->
+  <!-- 2. 지식 왕국 업그레이드 터미널 (제한 시간 포함) -->
   <div id="quizModal" class="overlay-backdrop hidden">
     <div id="quizCard" class="terminal-card">
-      <div style="font-size:0.78rem; font-weight:900; color:#fde047; letter-spacing:0.08em;">
-        ⚡ 전술 무기 업그레이드 터미널
+      <div id="quizHeader" style="font-size:0.78rem; font-weight:900; color:#fde047; letter-spacing:0.06em;">
+        ⚡ 덧셈 나라 업그레이드 터미널
       </div>
       <div id="quizSubTitle" style="font-size:0.84rem; color:#cbd5e1; font-weight:700;">
         LV.2 트윈 플라즈마 해금까지 1문제!
       </div>
 
+      <div class="quiz-timer-wrap">
+        <div class="quiz-timer-track"><div id="quizTimerFill"></div></div>
+        <span id="quizTimerText">9.0s</span>
+      </div>
+
       <div id="quizDots" class="quiz-dots"></div>
-      <div id="quizEq" class="quiz-eq-box">7 × 8 = ?</div>
+      <div id="quizEq" class="quiz-eq-box">7 + 8 = ?</div>
       <div id="quizChoices" class="quiz-grid"></div>
       <div id="quizFeedback" style="min-height:22px; font-size:0.88rem; font-weight:800;"></div>
     </div>
   </div>
 
-  <!-- 3. 게임 오버 화면 -->
+  <!-- 3. RPG 스토리 대사 박스 -->
+  <div id="rpgDialog" class="hidden">
+    <div id="rpgBox" class="rpg-box">
+      <div id="rpgAvatar" class="rpg-avatar">🧑‍🚀</div>
+      <div class="rpg-body">
+        <div class="rpg-top-row">
+          <span id="rpgSpeaker" class="rpg-speaker">루나 대장</span>
+          <span id="rpgStep" class="rpg-step">1/2</span>
+        </div>
+        <div id="rpgText" class="rpg-text"></div>
+        <div class="rpg-next">터치하여 계속 ▶</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 게임 오버 화면 -->
   <div id="gameOverScreen" class="overlay-backdrop hidden">
     <div class="terminal-card">
       <div style="font-size:2.8rem;">💥</div>
       <h2 style="font-size:1.5rem; font-weight:900; color:#fda4af;">실드 완전 파괴</h2>
-      <p style="font-size:0.84rem; color:#cbd5e1;">훌륭한 방어전이었습니다, 사령관님!</p>
+      <p id="goStageDesc" style="font-size:0.84rem; color:#cbd5e1;">훌륭한 방어전이었습니다, 사령관님!</p>
 
       <div class="stats-grid">
         <div class="stat-tile"><span>최종 점수</span><strong id="goScore">0</strong></div>
         <div class="stat-tile"><span>최고 무기 등급</span><strong id="goLevel">LV.1</strong></div>
         <div class="stat-tile"><span>격추한 함선</span><strong id="goKills">0대</strong></div>
-        <div class="stat-tile"><span>정답 구구단</span><strong id="goSolved">0문제</strong></div>
+        <div class="stat-tile"><span>해결한 문제</span><strong id="goSolved">0문제</strong></div>
       </div>
 
       <button id="btnRestartAR" class="btn-launch" type="button">
         🚀 다시 출격하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 5. 전체 왕국 클리어 승리 화면 -->
+  <div id="victoryScreen" class="overlay-backdrop hidden">
+    <div class="terminal-card">
+      <div style="font-size:3rem;">👑</div>
+      <h2 style="font-size:1.55rem; font-weight:900; color:#fde047;">모든 왕국을 구했습니다!</h2>
+      <p style="font-size:0.86rem; color:#cbd5e1;">숫자 · 영어 · 국어 · 역사 나라에 다시 평화가 찾아왔어요!</p>
+      <div class="stats-grid">
+        <div class="stat-tile"><span>최종 점수</span><strong id="vicScore">0</strong></div>
+        <div class="stat-tile"><span>달성 난이도</span><strong id="vicDiff">보통</strong></div>
+        <div class="stat-tile"><span>격추한 함선</span><strong id="vicKills">0대</strong></div>
+        <div class="stat-tile"><span>해결한 문제</span><strong id="vicSolved">0문제</strong></div>
+      </div>
+      <button id="btnPlayAgain" class="btn-launch" type="button">
+        🚀 처음부터 다시 출격
+      </button>
+    </div>
+  </div>
+
+  <!-- 6. 아이폰(Safari/Chrome) 자이로 센서 권한 요청 팝업 -->
+  <div id="gyroModal" class="overlay-backdrop hidden" style="z-index:45;">
+    <div class="terminal-card" style="border-color:rgba(253,224,71,0.75);">
+      <div style="font-size:2.6rem;">🧭</div>
+      <h2 style="font-size:1.3rem; font-weight:900; color:#fde047;">자이로 센서 권한이 필요해요!</h2>
+      <p id="gyroModalMsg" style="font-size:0.84rem; color:#cbd5e1; line-height:1.5;">
+        아이폰을 돌릴 때마다 화면과 조준점이 함께 따라 움직이려면<br/>
+        <strong>동작 및 방향(자이로 센서)</strong> 접근을 허용해 주세요.
+      </p>
+      <div class="briefing-box" style="font-size:0.75rem; padding:9px 11px;">
+        <div>📱 <strong>Safari / Chrome 공통</strong>: 아래 버튼을 누른 뒤 팝업에서 <strong>"허용"</strong>을 선택하세요.</div>
+        <div>⚙️ 만약 차단되었다면: 아이폰 <strong>설정 → Safari(또는 Chrome) → 동작 및 방향 접근</strong>을 켜거나, 페이지를 새로고침하세요.</div>
+      </div>
+      <button id="btnRequestGyro" class="btn-launch" type="button">
+        🧭 자이로 센서 허용하기
+      </button>
+      <button id="btnGyroDragFallback" type="button" style="background:transparent; border:1px solid rgba(148,163,184,0.4); color:#cbd5e1; border-radius:12px; padding:9px 12px; font-family:inherit; font-size:0.78rem; font-weight:800; cursor:pointer;">
+        일단 화면 드래그로 플레이하기
       </button>
     </div>
   </div>
@@ -1022,22 +1296,194 @@
       const quizEq = document.getElementById('quizEq');
       const quizChoices = document.getElementById('quizChoices');
       const quizFeedback = document.getElementById('quizFeedback');
+      const quizHeader = document.getElementById('quizHeader');
+      const quizTimerFill = document.getElementById('quizTimerFill');
+      const quizTimerText = document.getElementById('quizTimerText');
+      const stageGoalBadge = document.getElementById('stageGoalBadge');
+      const stageSelect = document.getElementById('stageSelect');
+      const victoryScreen = document.getElementById('victoryScreen');
+      const rpgDialog = document.getElementById('rpgDialog');
+      const rpgBox = document.getElementById('rpgBox');
+      const rpgAvatar = document.getElementById('rpgAvatar');
+      const rpgSpeaker = document.getElementById('rpgSpeaker');
+      const rpgStep = document.getElementById('rpgStep');
+      const rpgText = document.getElementById('rpgText');
       const coreBeaconLayer = document.getElementById('coreBeaconLayer');
       const coachBubble = document.getElementById('coachBubble');
       const coachMainText = document.getElementById('coachMainText');
       const coachSubText = document.getElementById('coachSubText');
 
+      const DIFFICULTY_CONFIG = {
+        easy:   { label: '쉬움',   hpMul: 0.85, spdMul: 0.88, dmgMul: 0.72, spawnMul: 1.18, quizSec: 12.0, timeoutDmg: 5 },
+        normal: { label: '보통',   hpMul: 1.25, spdMul: 1.08, dmgMul: 1.05, spawnMul: 0.90, quizSec: 9.0,  timeoutDmg: 9 },
+        hard:   { label: '어려움', hpMul: 1.68, spdMul: 1.26, dmgMul: 1.38, spawnMul: 0.72, quizSec: 6.5,  timeoutDmg: 14 }
+      };
+
       const WEAPON_TIERS = [
         null,
-        { name: 'LV.1 프리시전 레이저', cls: '', fireRate: 0.23, dmg: 1.1, glow: 0x22d3ee },
-        { name: 'LV.2 트윈 플라즈마', cls: 'lv2', fireRate: 0.21, dmg: 1.45, glow: 0x34d399 },
-        { name: 'LV.3 트리플 블래스터', cls: 'lv3', fireRate: 0.21, dmg: 1.8, glow: 0xfbbf24 },
-        { name: 'LV.4 쿼드 유도 미사일', cls: 'lv4', fireRate: 0.27, dmg: 2.3, glow: 0xc084fc },
-        { name: 'LV.5 하이퍼 노바', cls: 'lv5', fireRate: 0.19, dmg: 3.1, glow: 0xfde047 }
+        { name: 'LV.1 프리시전 레이저', cls: '', fireRate: 0.24, dmg: 1.05, glow: 0x22d3ee },
+        { name: 'LV.2 트윈 플라즈마', cls: 'lv2', fireRate: 0.22, dmg: 1.38, glow: 0x34d399 },
+        { name: 'LV.3 트리플 블래스터', cls: 'lv3', fireRate: 0.21, dmg: 1.72, glow: 0xfbbf24 },
+        { name: 'LV.4 쿼드 직선 캐논', cls: 'lv4', fireRate: 0.23, dmg: 2.05, glow: 0xc084fc },
+        { name: 'LV.5 하이퍼 노바 캐논', cls: 'lv5', fireRate: 0.19, dmg: 2.85, glow: 0xfde047 }
+      ];
+
+      const CHARACTERS = {
+        luna:    { name: '루나 대장',      avatar: '🧑‍🚀', enemy: false },
+        chichi:  { name: 'AI 로봇 치치',   avatar: '🤖', enemy: false },
+        mathWiz: { name: '수리 현자',      avatar: '🧙', enemy: false },
+        owl:     { name: '영어 부엉이',    avatar: '🦉', enemy: false },
+        scroll:  { name: '한글 도령',      avatar: '📜', enemy: false },
+        king:    { name: '역사 수호자',    avatar: '👑', enemy: false },
+        midboss: { name: '중간 보스 간부', avatar: '👾', enemy: true },
+        boss:    { name: '먹구름 대마왕',  avatar: '😈', enemy: true }
+      };
+
+      const STAGES = [
+        {
+          id: 1, kingdom: '숫자 나라', name: '덧셈 나라', short: '덧셈', icon: '➕', quizType: 'add',
+          killsToMid: 0, killsToBoss: 5, midLabel: null, bossName: '더하기 골렘 대장',
+          intro: [
+            { who: 'luna', text: '사령관님! 먹구름 대마왕이 지식 왕국 4곳의 빛을 훔쳐 달아났어!' },
+            { who: 'mathWiz', text: '먼저 가까운 [덧셈 나라]부터 구해 줘! 금방 깨고 추격할 수 있어.' },
+            { who: 'chichi', text: '유도 미사일은 고장 났어! 조준점을 직접 맞춰서 쏴야 해! 출발!' }
+          ],
+          bossIntro: [
+            { who: 'boss', text: '크하하! 더하기 골렘 대장을 꺾을 수 있을까? 덤벼라!' },
+            { who: 'luna', text: '첫 보스야! 침착하게 조준해서 약점을 집중 사격하자!' }
+          ],
+          clear: [
+            { who: 'mathWiz', text: '고마워! 덧셈 나라의 빛을 되찾았어. 다음은 [뺄셈 나라]다!' }
+          ]
+        },
+        {
+          id: 2, kingdom: '숫자 나라', name: '뺄셈 나라', short: '뺄셈', icon: '➖', quizType: 'sub',
+          killsToMid: 0, killsToBoss: 7, midLabel: null, bossName: '마이너스 해적왕',
+          intro: [
+            { who: 'chichi', text: '빠르게 추격 성공! 이번엔 숫자를 깎아 먹는 [뺄셈 나라]야!' },
+            { who: 'luna', text: '황금 코어 문제에는 제한 시간이 있으니 빠르게 풀어야 해!' }
+          ],
+          bossIntro: [
+            { who: 'boss', text: '네 실드도 확 빼 버리겠다! 마이너스 해적왕 등장!' }
+          ],
+          clear: [
+            { who: 'luna', text: '좋았어! 이제부터는 중간 보스도 나타나는 [곱셈 나라]로 간다!' }
+          ]
+        },
+        {
+          id: 3, kingdom: '숫자 나라', name: '곱셈 나라', short: '곱셈', icon: '✖️', quizType: 'mul',
+          killsToMid: 4, killsToBoss: 9, midLabel: '구구단 수문장', bossName: '곱셈 폭군 크라켄',
+          intro: [
+            { who: 'mathWiz', text: '여기 [곱셈 나라]는 대마왕이 정예 함대를 배치해 두었단다.' },
+            { who: 'chichi', text: '먼저 중간 보스를 뚫어야 최종 보스가 나타나! 코어 레벨업 필수!' }
+          ],
+          midIntro: [
+            { who: 'midboss', text: '지나가려면 날 쓰러뜨려라! 구구단 수문장 출격!' }
+          ],
+          bossIntro: [
+            { who: 'boss', text: '감히 수문장을 넘다니! 곱셈 폭군 크라켄을 상대해 봐라!' }
+          ],
+          clear: [
+            { who: 'luna', text: '엄청난 실력이야! 숫자 나라의 마지막 [나눗셈 나라]로 추격하자!' }
+          ]
+        },
+        {
+          id: 4, kingdom: '숫자 나라', name: '나눗셈 나라', short: '나눗셈', icon: '➗', quizType: 'div',
+          killsToMid: 4, killsToBoss: 10, midLabel: '분수 기사단장', bossName: '나눗셈 마신 제로',
+          intro: [
+            { who: 'mathWiz', text: '숫자 나라의 마지막 관문, [나눗셈 나라]에 도착했구나!' },
+            { who: 'chichi', text: '나누어 떨어지는 깔끔한 문제야. 시간 안에 콕 집어 맞혀 줘!' }
+          ],
+          midIntro: [
+            { who: 'midboss', text: '네 화력을 절반으로 나눠 주지! 분수 기사단장 등장!' }
+          ],
+          bossIntro: [
+            { who: 'boss', text: '숫자 나라의 왕좌는 내 것이다! 마신 제로가 막아선다!' }
+          ],
+          clear: [
+            { who: 'mathWiz', text: '숫자 나라가 완전히 해방되었어! 이제 대마왕이 도망친 [영어 나라]로 날아가자!' }
+          ]
+        },
+        {
+          id: 5, kingdom: '영어 나라', name: '기초 영어 마을', short: '영어I', icon: '🔤', quizType: 'eng1',
+          killsToMid: 4, killsToBoss: 9, midLabel: '알파벳 파수꾼', bossName: '스펠링 드래곤',
+          intro: [
+            { who: 'owl', text: '어서 와요! 여기는 단어들이 뒤죽박죽 섞인 [기초 영어 마을]이에요.' },
+            { who: 'luna', text: '코어를 쏘면 영단어 뜻 퀴즈가 열려! 침착하게 맞혀서 무기를 키우자!' }
+          ],
+          midIntro: [
+            { who: 'midboss', text: 'A-B-C도 모르면서 내 앞을 지나가겠다고? 파수꾼 등장!' }
+          ],
+          bossIntro: [
+            { who: 'boss', text: '크아앙! 스펠링 드래곤이 단어 구름을 내뿜는다!' }
+          ],
+          clear: [
+            { who: 'owl', text: 'Wonderful! 다음은 더 어려운 단어가 기다리는 [심화 영어 성채]예요!' }
+          ]
+        },
+        {
+          id: 6, kingdom: '영어 나라', name: '심화 영어 성채', short: '영어II', icon: '📘', quizType: 'eng2',
+          killsToMid: 5, killsToBoss: 11, midLabel: '딕셔너리 나이트', bossName: '그래머 대공작',
+          intro: [
+            { who: 'owl', text: '[심화 영어 성채]예요. 초등 4~5학년 필수 영단어들이 출제돼요!' },
+            { who: 'chichi', text: '집중해서 중간 보스와 그래머 대공작을 물리치면 영어 나라 클리어!' }
+          ],
+          midIntro: [
+            { who: 'midboss', text: '딕셔너리 나이트! 네 단어 실력을 시험해 주마!' }
+          ],
+          bossIntro: [
+            { who: 'boss', text: '호호! 영어 나라의 성주, 그래머 대공작을 이길 수 있을까?' }
+          ],
+          clear: [
+            { who: 'owl', text: 'Awesome! 영어 나라를 구했어! 대마왕의 신호가 [국어 맞춤법 숲]에서 잡혀!' }
+          ]
+        },
+        {
+          id: 7, kingdom: '국어 나라', name: '맞춤법 숲', short: '국어', icon: '📚', quizType: 'kor',
+          killsToMid: 5, killsToBoss: 11, midLabel: '오타 도깨비', bossName: '띄어쓰기 거인',
+          intro: [
+            { who: 'scroll', text: '반갑소! 먹구름 대마왕이 우리말을 틀린 글자로 바꿔 버렸소!' },
+            { who: 'luna', text: '맞춤법, 반대말, 속담 퀴즈를 맞히면서 맞춤법 숲을 돌파하자!' }
+          ],
+          midIntro: [
+            { who: 'midboss', text: '히히! 맞춤법 헷갈리지? 오타 도깨비가 방해한다!' }
+          ],
+          bossIntro: [
+            { who: 'boss', text: '쿵쿵! 숲을 지키는 거대한 띄어쓰기 거인 등장!' }
+          ],
+          clear: [
+            { who: 'scroll', text: '장하오! 이제 마지막 무대인 [역사 시간 왕궁]이 코앞이오!' }
+          ]
+        },
+        {
+          id: 8, kingdom: '역사 나라', name: '시간 왕궁', short: '역사', icon: '🏛️', quizType: 'his',
+          killsToMid: 5, killsToBoss: 12, midLabel: '시간의 수호장군', bossName: '먹구름 대마왕(최종)',
+          intro: [
+            { who: 'king', text: '드디어 마지막 [역사 시간 왕궁]에 도달했구나! 우리 역사의 지혜가 필요하다.' },
+            { who: 'boss', text: '끝까지 따라왔군! 하지만 여기서 모든 왕국은 내 손에 넘어간다!' },
+            { who: 'luna', text: '모두 힘내자! 마지막 중간 보스와 대마왕을 쓰러뜨리면 승리야!' }
+          ],
+          midIntro: [
+            { who: 'midboss', text: '대마왕님께 가기 전에 시간의 수호장군을 넘어 봐라!' }
+          ],
+          bossIntro: [
+            { who: 'boss', text: '크아악! 내 모든 어둠의 힘을 쏟아붓겠다! 최종 결전이다!' }
+          ],
+          clear: [
+            { who: 'king', text: '해냈다! 숫자 · 영어 · 국어 · 역사 네 왕국이 모두 빛을 되찾았구나!' },
+            { who: 'luna', text: '사령관님, 정말 최고였어! 우리 함께 지식의 우주를 지켜 냈어!' }
+          ]
+        }
       ];
 
       const state = {
-        phase: 'START', // START | PLAYING | QUIZ | GAMEOVER
+        phase: 'START', // START | DIALOG | PLAYING | QUIZ | GAMEOVER | VICTORY
+        difficulty: 'normal',
+        stageIdx: 0,
+        stageKills: 0,
+        stagePhase: 'normal', // normal | midboss | boss | clearing
+        midSpawned: false,
+        bossSpawned: false,
         shield: 100,
         maxShield: 100,
         score: 0,
@@ -1048,8 +1494,7 @@
         solvedCount: 0,
         elapsed: 0,
         spawnTimer: 1.0,
-        coreTimer: 7.5,
-        bossSpawnedWave: 0,
+        coreTimer: 7.0,
         fireCooldown: 0,
         isFiring: false,
         hasCamera: false,
@@ -1063,7 +1508,8 @@
         coachMsgIdx: 0
       };
 
-      const quizState = { needed: 1, solved: 0, answer: 0, locked: false };
+      const quizState = { needed: 1, solved: 0, answer: null, locked: false, timer: 9.0, maxTime: 9.0, intervalId: null };
+      const dialogState = { lines: [], idx: 0, onDone: null, typingTimer: null, fullText: '', isTyping: false };
 
       /* ======================================================================
          3. Three.js 렌더러 + ACESFilmicToneMapping + PMREM 환경맵
@@ -1798,7 +2244,9 @@
       }
 
       function spawnEnemy(forcedTier) {
-        const w = state.wave;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        const stg = STAGES[state.stageIdx] || STAGES[0];
+        const w = state.stageIdx + 1;
         let tier = forcedTier;
         if (!tier) {
           const r = Math.random();
@@ -1815,29 +2263,47 @@
           }
         }
 
+        const isMid = tier === 'midboss';
+        const isBoss = tier === 'boss';
+        const modelTier = isMid ? 'cruiser' : tier;
+
         const spec = {
-          interceptor: { name: '제트 인터셉터', hp: 2.2 + w * 0.4, speed: 5.5 + w * 0.22, radius: 1.65, score: 120, dmg: 12, color: '#38bdf8', baseLv: 1 },
-          saucer:      { name: '원반 UFO',     hp: 3.1 + w * 0.55, speed: 4.8 + w * 0.2, radius: 1.9, score: 180, dmg: 14, color: '#34d399', baseLv: 1 },
-          orbiter:     { name: '구체 오비터',  hp: 3.9 + w * 0.65, speed: 4.5 + w * 0.18, radius: 1.85, score: 210, dmg: 16, color: '#fbbf24', baseLv: 2 },
-          striker:     { name: '쌍동 강습기',  hp: 5.2 + w * 0.85, speed: 4.2 + w * 0.18, radius: 2.05, score: 260, dmg: 18, color: '#fb923c', baseLv: 2 },
-          corvette:    { name: '쐐기 구축함',  hp: 7.4 + w * 1.15, speed: 3.5 + w * 0.15, radius: 2.35, score: 360, dmg: 22, color: '#60a5fa', baseLv: 3 },
-          cruiser:     { name: '헤비 크루저',  hp: 10.5 + w * 1.5, speed: 3.0 + w * 0.14, radius: 2.7, score: 520, dmg: 26, color: '#c084fc', baseLv: 3 },
-          boss:        { name: '드레드노트 보스', hp: 26 + w * 3.5, speed: 2.1, radius: 3.8, score: 1500, dmg: 40, color: '#f43f5e', baseLv: 5 }
+          interceptor: { name: '제트 인터셉터', hp: 2.3 + w * 0.35, speed: 5.8 + w * 0.18, radius: 1.65, score: 120, dmg: 13, color: '#38bdf8', baseLv: 1 },
+          saucer:      { name: '원반 UFO',      hp: 3.1 + w * 0.45, speed: 5.0 + w * 0.16, radius: 1.9,  score: 180, dmg: 15, color: '#34d399', baseLv: 1 },
+          orbiter:     { name: '구체 오비터',   hp: 3.8 + w * 0.55, speed: 4.7 + w * 0.16, radius: 1.85, score: 210, dmg: 17, color: '#fbbf24', baseLv: 2 },
+          striker:     { name: '쌍동 강습기',   hp: 5.0 + w * 0.75, speed: 4.4 + w * 0.15, radius: 2.05, score: 260, dmg: 19, color: '#fb923c', baseLv: 2 },
+          corvette:    { name: '쐐기 구축함',   hp: 7.0 + w * 1.0,  speed: 3.7 + w * 0.12, radius: 2.35, score: 360, dmg: 22, color: '#60a5fa', baseLv: 3 },
+          cruiser:     { name: '헤비 크루저',   hp: 9.8 + w * 1.3,  speed: 3.1 + w * 0.12, radius: 2.7,  score: 520, dmg: 26, color: '#c084fc', baseLv: 3 },
+          midboss:     { name: `중간보스 · ${stg.midLabel || '정예 함장'}`, hp: 16 + w * 2.2, speed: 2.4, radius: 3.15, score: 900, dmg: 32, color: '#fb923c', baseLv: 4 },
+          boss:        { name: `최종보스 · ${stg.bossName}`, hp: 25 + w * 3.2, speed: 2.0, radius: 3.9, score: 1600, dmg: 42, color: '#f43f5e', baseLv: 5 }
         }[tier];
 
-        const powerLv = tier === 'boss' ? 5 : Math.min(5, spec.baseLv + Math.floor(Math.max(0, w - 1) / 2));
-        const mesh = createSpacecraftModel(tier, powerLv);
-        mesh.position.copy(getSpawnPos(32, 46));
+        const powerLv = isBoss ? 5 : (isMid ? 4 : Math.min(5, spec.baseLv + Math.floor(Math.max(0, w - 1) / 2)));
+        const mesh = createSpacecraftModel(modelTier, powerLv);
+        if (isMid) {
+          mesh.scale.setScalar(1.22);
+        }
+        const pos = (isMid || isBoss) ? (() => {
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+          return fwd.multiplyScalar(34).add(new THREE.Vector3(0, 1.5, 0));
+        })() : getSpawnPos(32, 46);
+        mesh.position.copy(pos);
         mesh.lookAt(0, 0, 0);
         scene.add(mesh);
 
+        const maxHp = Math.max(1.5, spec.hp * diff.hpMul);
         enemies.push({
           id: entityUid++,
-          tier, powerLv,
-          name: `[LV.${powerLv}] ${spec.name}`, mesh,
-          hp: spec.hp, maxHp: spec.hp,
-          speed: spec.speed, radius: spec.radius,
-          score: spec.score + (powerLv - spec.baseLv) * 40, dmg: spec.dmg, radarColor: spec.color,
+          tier, modelTier, powerLv,
+          isMidBoss: isMid, isBoss,
+          name: (isMid || isBoss) ? spec.name : `[LV.${powerLv}] ${spec.name}`,
+          mesh,
+          hp: maxHp, maxHp,
+          speed: spec.speed * diff.spdMul,
+          radius: spec.radius,
+          score: Math.round((spec.score + (powerLv - spec.baseLv) * 40) * (state.difficulty === 'hard' ? 1.3 : 1)),
+          dmg: Math.round(spec.dmg * diff.dmgMul),
+          radarColor: spec.color,
           phase: Math.random() * Math.PI * 2,
           bankAngle: 0, smokeTimer: 0
         });
@@ -1907,35 +2373,33 @@
         triggerTurretRecoil(lv >= 2);
 
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-        const lock = getAimLock(0.2);
-        const aimDir = lock.target ? lock.target.mesh.position.clone().normalize() : fwd;
-        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+        const aimDir = fwd; // 유도 미사일 및 자동 조준 보정 제거: 직접 조준!
 
         if (lv === 1) {
           const sx = turretRig.altSide * 0.68;
-          spawnBolt(new THREE.Vector3(sx, -0.46, -1.2), aimDir, 0x22d3ee, glowCyan, 62, w.dmg, null, 1.0);
+          spawnBolt(new THREE.Vector3(sx, -0.46, -1.2), aimDir, 0x22d3ee, glowCyan, 68, w.dmg, null, 1.0);
         } else if (lv === 2) {
-          spawnBolt(new THREE.Vector3(-0.68, -0.46, -1.2), aimDir, 0x34d399, glowCyan, 65, w.dmg, null, 1.15);
-          spawnBolt(new THREE.Vector3(0.68, -0.46, -1.2), aimDir, 0x34d399, glowCyan, 65, w.dmg, null, 1.15);
+          spawnBolt(new THREE.Vector3(-0.68, -0.46, -1.2), aimDir, 0x34d399, glowCyan, 70, w.dmg, null, 1.12);
+          spawnBolt(new THREE.Vector3(0.68, -0.46, -1.2), aimDir, 0x34d399, glowCyan, 70, w.dmg, null, 1.12);
         } else if (lv === 3) {
-          spawnBolt(new THREE.Vector3(0, -0.44, -1.2), aimDir, 0xfbbf24, glowGold, 66, w.dmg, null, 1.3);
-          spawnBolt(new THREE.Vector3(-0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, -0.055).normalize(), 0xf97316, glowOrange, 66, w.dmg, null, 1.15);
-          spawnBolt(new THREE.Vector3(0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, 0.055).normalize(), 0xf97316, glowOrange, 66, w.dmg, null, 1.15);
+          spawnBolt(new THREE.Vector3(0, -0.44, -1.2), aimDir, 0xfbbf24, glowGold, 72, w.dmg, null, 1.25);
+          spawnBolt(new THREE.Vector3(-0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, -0.045).normalize(), 0xf97316, glowOrange, 72, w.dmg, null, 1.12);
+          spawnBolt(new THREE.Vector3(0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, 0.045).normalize(), 0xf97316, glowOrange, 72, w.dmg, null, 1.12);
         } else if (lv === 4) {
-          const near = enemies.slice().sort((a, b) => a.mesh.position.lengthSq() - b.mesh.position.lengthSq());
-          const offs = [[-0.8, -0.35], [-0.45, -0.55], [0.45, -0.55], [0.8, -0.35]];
-          offs.forEach(([ox, oy], i) => {
-            const tgt = lock.type === 'core' ? null : (near[i % Math.max(1, near.length)] || null);
-            spawnBolt(new THREE.Vector3(ox, oy, -1.1), aimDir, 0xc084fc, glowPurple, 52, w.dmg, tgt, 1.25);
+          // LV.4 쿼드 직선 캐논 (유도 없음!)
+          const spreads = [[-0.82, -0.36, -0.055], [-0.42, -0.52, -0.018], [0.42, -0.52, 0.018], [0.82, -0.36, 0.055]];
+          spreads.forEach(([ox, oy, sp]) => {
+            const dir = aimDir.clone().addScaledVector(right, sp).normalize();
+            spawnBolt(new THREE.Vector3(ox, oy, -1.1), dir, 0xc084fc, glowPurple, 74, w.dmg, null, 1.2);
           });
         } else {
-          // LV.5 하이퍼 노바 오버드라이브
-          const near = enemies.slice().sort((a, b) => a.mesh.position.lengthSq() - b.mesh.position.lengthSq());
-          spawnBolt(new THREE.Vector3(0, -0.42, -1.25), aimDir, 0xfde047, glowGold, 72, w.dmg * 1.4, null, 1.75);
-          const offs = [[-0.85, -0.38], [-0.52, -0.54], [0.52, -0.54], [0.85, -0.38]];
-          offs.forEach(([ox, oy], i) => {
-            const tgt = lock.type === 'core' ? null : (near[i % Math.max(1, near.length)] || null);
-            spawnBolt(new THREE.Vector3(ox, oy, -1.1), aimDir, i % 2 === 0 ? 0xc084fc : 0xfde047, i % 2 === 0 ? glowPurple : glowGold, 56, w.dmg, tgt, 1.3);
+          // LV.5 하이퍼 노바 캐논 (유도 없음!)
+          spawnBolt(new THREE.Vector3(0, -0.42, -1.25), aimDir, 0xfde047, glowGold, 78, w.dmg * 1.45, null, 1.7);
+          const spreads = [[-0.9, -0.38, -0.075], [-0.52, -0.54, -0.025], [0.52, -0.54, 0.025], [0.9, -0.38, 0.075]];
+          spreads.forEach(([ox, oy, sp], i) => {
+            const dir = aimDir.clone().addScaledVector(right, sp).normalize();
+            spawnBolt(new THREE.Vector3(ox, oy, -1.1), dir, i % 2 === 0 ? 0xc084fc : 0xfde047, i % 2 === 0 ? glowPurple : glowGold, 76, w.dmg, null, 1.25);
           });
         }
       }
@@ -1999,9 +2463,248 @@
       }
 
       /* ======================================================================
-         13. 구구단 전술 업그레이드 터미널
+         13. RPG 스토리 대사 시스템 & 지식 왕국 퀴즈(제한 시간 포함)
          ====================================================================== */
+      function showDialogue(lines, onDone, tone = 'ally') {
+        if (!lines || !lines.length) {
+          if (onDone) onDone();
+          return;
+        }
+        state.phase = 'DIALOG';
+        state.isFiring = false;
+        btnFire.classList.remove('firing');
+        dialogState.lines = lines;
+        dialogState.idx = 0;
+        dialogState.onDone = onDone || null;
+        rpgBox.classList.toggle('boss-tone', tone === 'boss');
+        rpgDialog.classList.remove('hidden');
+        renderDialogLine();
+      }
+
+      function renderDialogLine() {
+        const line = dialogState.lines[dialogState.idx];
+        const ch = CHARACTERS[line.who] || CHARACTERS.luna;
+        rpgAvatar.textContent = ch.avatar;
+        rpgSpeaker.textContent = ch.name;
+        rpgSpeaker.classList.toggle('enemy', !!ch.enemy);
+        rpgBox.classList.toggle('boss-tone', !!ch.enemy);
+        rpgStep.textContent = `${dialogState.idx + 1}/${dialogState.lines.length}`;
+
+        clearInterval(dialogState.typingTimer);
+        dialogState.fullText = line.text;
+        dialogState.isTyping = true;
+        rpgText.textContent = '';
+        let pos = 0;
+        dialogState.typingTimer = setInterval(() => {
+          pos++;
+          rpgText.textContent = dialogState.fullText.slice(0, pos);
+          if (pos >= dialogState.fullText.length) {
+            clearInterval(dialogState.typingTimer);
+            dialogState.isTyping = false;
+          }
+        }, 22);
+        if (ch.enemy) SFX.playWrong();
+        else SFX.playChime([587, 784]);
+      }
+
+      function advanceDialog() {
+        if (state.phase !== 'DIALOG') return;
+        if (dialogState.isTyping) {
+          clearInterval(dialogState.typingTimer);
+          rpgText.textContent = dialogState.fullText;
+          dialogState.isTyping = false;
+          return;
+        }
+        dialogState.idx++;
+        if (dialogState.idx >= dialogState.lines.length) {
+          rpgDialog.classList.add('hidden');
+          const cb = dialogState.onDone;
+          dialogState.onDone = null;
+          if (cb) cb();
+          else state.phase = 'PLAYING';
+        } else {
+          renderDialogLine();
+        }
+      }
+
+      rpgBox.addEventListener('click', advanceDialog);
+
+      // 초등 3~5학년 수준 문제 은행 (영어I/II, 국어, 역사)
+      const ENG_BASIC = [
+        { q: 'apple', a: '사과', o: ['바나나', '포도', '딸기'] },
+        { q: 'water', a: '물', o: ['우유', '불', '바람'] },
+        { q: 'school', a: '학교', o: ['병원', '공원', '도서관'] },
+        { q: 'friend', a: '친구', o: ['선생님', '가족', '이웃'] },
+        { q: 'happy', a: '행복한', o: ['슬픈', '화난', '피곤한'] },
+        { q: 'yellow', a: '노란색', o: ['파란색', '초록색', '빨간색'] },
+        { q: 'morning', a: '아침', o: ['밤', '점심', '저녁'] },
+        { q: 'animal', a: '동물', o: ['식물', '음식', '장난감'] },
+        { q: 'rabbit', a: '토끼', o: ['거북이', '호랑이', '사자'] },
+        { q: 'window', a: '창문', o: ['의자', '책상', '천장'] },
+        { q: 'pencil', a: '연필', o: ['지우개', '공책', '가위'] },
+        { q: 'music', a: '음악', o: ['미술', '체육', '과학'] }
+      ];
+
+      const ENG_ADV = [
+        { q: 'mountain', a: '산', o: ['바다', '사막', '강'] },
+        { q: 'weather', a: '날씨', o: ['계절', '온도', '구름'] },
+        { q: 'library', a: '도서관', o: ['박물관', '공항', '시장'] },
+        { q: 'brave', a: '용감한', o: ['조용한', '게으른', '차가운'] },
+        { q: 'future', a: '미래', o: ['과거', '현재', '어제'] },
+        { q: 'planet', a: '행성', o: ['우주선', '은하', '태양'] },
+        { q: 'delicious', a: '맛있는', o: ['위험한', '어려운', '시끄러운'] },
+        { q: 'umbrella', a: '우산', o: ['장갑', '모자', '안경'] },
+        { q: 'remember', a: '기억하다', o: ['잊어버리다', '만들다', '달리다'] },
+        { q: 'protect', a: '보호하다', o: ['공격하다', '숨기다', '버리다'] },
+        { q: 'journey', a: '여행', o: ['숙제', '약속', '질문'] },
+        { q: 'bridge', a: '다리(교량)', o: ['터널', '건물', '도로'] }
+      ];
+
+      const KOR_BANK = [
+        { q: '맞춤법이 바른 말은?', a: '며칠', o: ['몇일', '몇칠', '며칠일'] },
+        { q: '맞춤법이 바른 말은?', a: '어떻게 해?', o: ['어떡해 해?', '어떻케 해?', '어떻게해 해?'] },
+        { q: '맞춤법이 바른 말은?', a: '안 돼요', o: ['안 되요', '않 돼요', '않 되요'] },
+        { q: '‘기쁘다’의 반대말은?', a: '슬프다', o: ['즐겁다', '반갑다', '시원하다'] },
+        { q: '‘가는 말이 고와야\n( ? ) 말이 곱다’', a: '오는', o: ['듣는', '보는', '웃는'] },
+        { q: '‘백지장도 ( ? ) 들면 낫다’', a: '맞', o: ['같이', '혼자', '빨리'] },
+        { q: '맞춤법이 바른 말은?', a: '설거지', o: ['설겆이', '설거지이', '설걷지'] },
+        { q: '‘일석이조’의 뜻은?', a: '하나로 둘을 얻음', o: ['새를 쫓아냄', '돌을 던짐', '잠을 많이 잠'] },
+        { q: '맞춤법이 바른 말은?', a: '감기에 낫다', o: ['감기에 낮다', '감기에 낳다', '감기에 날다'] },
+        { q: '‘시작이 ( ? )이다’', a: '반', o: ['끝', '하나', '전부'] }
+      ];
+
+      const HIS_BANK = [
+        { q: '훈민정음(한글)을 창제한 왕은?', a: '세종대왕', o: ['태조 이성계', '광개토대왕', '정조'] },
+        { q: '한산도 대첩을 이끈 장군은?', a: '이순신 장군', o: ['강감찬 장군', '을지문덕 장군', '김유신 장군'] },
+        { q: '고구려의 영토를 크게 넓힌 왕은?', a: '광개토대왕', o: ['근초고왕', '진흥왕', '선덕여왕'] },
+        { q: '신라의 삼국통일을 이끈 화랑 출신 장군은?', a: '김유신', o: ['장보고', '이성계', '서희'] },
+        { q: '거북선을 만들어 왜군을 물리친 나라는?', a: '조선', o: ['고려', '백제', '고구려'] },
+        { q: '고려를 세운 왕은?', a: '왕건', o: ['이성계', '궁예', '견훤'] },
+        { q: '우리나라 최초의 국가는?', a: '고조선', o: ['신라', '발해', '가야'] },
+        { q: '세계 최초의 금속 활자본은?', a: '직지심체요절', o: ['삼국사기', '팔만대장경', '동의보감'] },
+        { q: '신라의 유명한 천문대 이름은?', a: '첨성대', o: ['석굴암', '불국사', '경복궁'] },
+        { q: '안중근 의사가 활동한 시대는?', a: '일제 강점기', o: ['조선 전기', '고려 시대', '삼국 시대'] }
+      ];
+
+      function generateQuestionForStage(quizType) {
+        if (quizType === 'add') {
+          const a = 12 + Math.floor(Math.random() * 48);
+          const b = 8 + Math.floor(Math.random() * 39);
+          const ans = a + b;
+          const set = new Set([ans]);
+          while (set.size < 4) {
+            const d = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1) * (Math.random() < 0.4 ? 10 : 1);
+            if (ans + d > 0) set.add(ans + d);
+          }
+          return { text: `${a} + ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+        }
+        if (quizType === 'sub') {
+          const a = 35 + Math.floor(Math.random() * 55);
+          const b = 12 + Math.floor(Math.random() * Math.min(35, a - 10));
+          const ans = a - b;
+          const set = new Set([ans]);
+          while (set.size < 4) {
+            const d = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1) * (Math.random() < 0.4 ? 10 : 1);
+            if (ans + d >= 0) set.add(ans + d);
+          }
+          return { text: `${a} - ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+        }
+        if (quizType === 'div') {
+          const b = 2 + Math.floor(Math.random() * 8);
+          const ans = 2 + Math.floor(Math.random() * 9);
+          const a = b * ans;
+          const set = new Set([ans]);
+          while (set.size < 4) {
+            const cand = ans + Math.floor(Math.random() * 7) - 3;
+            if (cand > 0) set.add(cand);
+          }
+          return { text: `${a} ÷ ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+        }
+        if (quizType === 'eng1' || quizType === 'eng2') {
+          const bank = quizType === 'eng1' ? ENG_BASIC : ENG_ADV;
+          const item = bank[Math.floor(Math.random() * bank.length)];
+          return {
+            text: `영단어의 뜻은?\n"${item.q}"`,
+            answer: item.a,
+            options: [item.a, ...item.o],
+            isText: true
+          };
+        }
+        if (quizType === 'kor' || quizType === 'his') {
+          const bank = quizType === 'kor' ? KOR_BANK : HIS_BANK;
+          const item = bank[Math.floor(Math.random() * bank.length)];
+          return {
+            text: item.q,
+            answer: item.a,
+            options: [item.a, ...item.o],
+            isText: true
+          };
+        }
+        // 기본: mul (곱셈 / 구구단)
+        const a = 2 + Math.floor(Math.random() * 8);
+        const b = 2 + Math.floor(Math.random() * 8);
+        const ans = a * b;
+        const set = new Set([ans]);
+        const near = [a * (b + 1), a * Math.max(1, b - 1), (a + 1) * b, Math.max(1, a - 1) * b, ans + 2, ans - 2, ans + 10, Math.max(2, ans - 10)];
+        while (set.size < 4) {
+          const pick = near[Math.floor(Math.random() * near.length)];
+          if (pick > 0 && pick !== ans) set.add(pick);
+          else set.add(Math.max(2, ans + Math.floor(Math.random() * 14) - 7));
+        }
+        return { text: `${a} × ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+      }
+
+      function stopQuizTimer() {
+        if (quizState.intervalId) {
+          clearInterval(quizState.intervalId);
+          quizState.intervalId = null;
+        }
+      }
+
+      function startQuizTimer() {
+        stopQuizTimer();
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        quizState.maxTime = diff.quizSec;
+        quizState.timer = diff.quizSec;
+        updateQuizTimerUI();
+
+        quizState.intervalId = setInterval(() => {
+          if (state.phase !== 'QUIZ' || quizState.locked) return;
+          quizState.timer = Math.max(0, quizState.timer - 0.1);
+          updateQuizTimerUI();
+          if (quizState.timer <= 0) {
+            stopQuizTimer();
+            handleQuizTimeout();
+          }
+        }, 100);
+      }
+
+      function updateQuizTimerUI() {
+        const pct = Math.max(0, (quizState.timer / quizState.maxTime) * 100);
+        quizTimerFill.style.width = `${pct}%`;
+        quizTimerFill.classList.toggle('danger', pct <= 32);
+        quizTimerText.textContent = `${quizState.timer.toFixed(1)}s`;
+      }
+
+      function handleQuizTimeout() {
+        if (quizState.locked) return;
+        quizState.locked = true;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        SFX.playWrong();
+        quizCard.classList.remove('wrong-shake');
+        void quizCard.offsetWidth;
+        quizCard.classList.add('wrong-shake');
+        quizFeedback.style.color = '#fda4af';
+        quizFeedback.textContent = `⏰ 시간 초과! 정답은 "${quizState.answer}" (실드 -${diff.timeoutDmg}%)`;
+        setTimeout(() => {
+          quizModal.classList.add('hidden');
+          state.phase = 'PLAYING';
+          applyPlayerDamage(diff.timeoutDmg);
+        }, 1250);
+      }
+
       function openQuizTerminal() {
+        const stg = STAGES[state.stageIdx] || STAGES[0];
         state.phase = 'QUIZ';
         state.isFiring = false;
         state.timeSinceUpgrade = 0;
@@ -2012,12 +2715,13 @@
         SFX.playChime([660, 880, 1320]);
 
         const isMax = state.weaponLevel >= 5;
-        quizState.needed = isMax ? 3 : state.weaponLevel; // Lv1->2:1, Lv2->3:2, Lv3->4:3, Lv4->5:4
+        quizState.needed = isMax ? 2 : Math.min(3, state.weaponLevel); // 지루하지 않게 최대 3문제로 템포 조절!
         quizState.solved = 0;
         quizState.locked = false;
 
+        quizHeader.textContent = `${stg.icon} ${stg.name} 업그레이드 터미널`;
         quizSubTitle.textContent = isMax
-          ? '최고 등급! 3문제 정답 시 실드 100% 회복 + 오버드라이브!'
+          ? `최고 등급! ${quizState.needed}문제 정답 시 실드 100% + 오버드라이브!`
           : `${WEAPON_TIERS[state.weaponLevel + 1].name} 해금까지 ${quizState.needed}문제!`;
         quizFeedback.textContent = '';
         quizModal.classList.remove('hidden');
@@ -2025,6 +2729,7 @@
       }
 
       function renderQuestion() {
+        const stg = STAGES[state.stageIdx] || STAGES[0];
         quizDots.innerHTML = '';
         for (let i = 0; i < quizState.needed; i++) {
           const d = document.createElement('div');
@@ -2032,36 +2737,29 @@
           quizDots.appendChild(d);
         }
 
-        const a = 2 + Math.floor(Math.random() * 8);
-        const b = 2 + Math.floor(Math.random() * 8);
-        const ans = a * b;
-        quizState.answer = ans;
-        quizEq.textContent = `${a} × ${b} = ?`;
-
-        const set = new Set([ans]);
-        const near = [a * (b + 1), a * Math.max(1, b - 1), (a + 1) * b, Math.max(1, a - 1) * b, ans + 2, ans - 2, ans + 10, Math.max(2, ans - 10)];
-        while (set.size < 4) {
-          const pick = near[Math.floor(Math.random() * near.length)];
-          if (pick > 0 && pick !== ans) set.add(pick);
-          else set.add(Math.max(2, ans + Math.floor(Math.random() * 14) - 7));
-        }
+        const q = generateQuestionForStage(stg.quizType);
+        quizState.answer = q.answer;
+        quizEq.textContent = q.text;
+        quizEq.classList.toggle('text-q', !!q.isText);
 
         quizChoices.innerHTML = '';
-        Array.from(set).sort(() => Math.random() - 0.5).forEach(num => {
+        q.options.sort(() => Math.random() - 0.5).forEach(opt => {
           const btn = document.createElement('button');
-          btn.className = 'quiz-btn';
+          btn.className = 'quiz-btn' + (q.isText ? ' text-opt' : '');
           btn.type = 'button';
-          btn.textContent = String(num);
-          btn.addEventListener('click', () => handleAnswer(num, btn));
+          btn.textContent = opt;
+          btn.addEventListener('click', () => handleAnswer(opt, btn));
           quizChoices.appendChild(btn);
         });
+        startQuizTimer();
       }
 
-      function handleAnswer(num, btn) {
+      function handleAnswer(val, btn) {
         if (quizState.locked) return;
         quizState.locked = true;
+        stopQuizTimer();
 
-        if (num === quizState.answer) {
+        if (String(val) === String(quizState.answer)) {
           btn.classList.add('correct');
           SFX.playChime([523.25, 783.99]);
           quizState.solved++;
@@ -2073,7 +2771,7 @@
             setTimeout(() => {
               if (state.weaponLevel < 5) {
                 state.weaponLevel++;
-                state.shield = Math.min(state.maxShield, state.shield + 30);
+                state.shield = Math.min(state.maxShield, state.shield + 28);
                 syncTurretVisuals(state.weaponLevel);
                 showBanner(`🔥 LEVEL UP! ${WEAPON_TIERS[state.weaponLevel].name}`);
               } else {
@@ -2086,7 +2784,7 @@
               quizModal.classList.add('hidden');
               state.phase = 'PLAYING';
               SFX.playChime([523.25, 659.25, 783.99, 1046.5, 1318.5]);
-            }, 480);
+            }, 460);
           } else {
             setTimeout(() => {
               quizState.locked = false;
@@ -2101,7 +2799,7 @@
           void quizCard.offsetWidth;
           quizCard.classList.add('wrong-shake');
           quizFeedback.style.color = '#fda4af';
-          quizFeedback.textContent = `오답! 정답은 ${quizState.answer} 입니다.`;
+          quizFeedback.textContent = `오답! 정답은 "${quizState.answer}" 입니다.`;
           setTimeout(() => {
             quizModal.classList.add('hidden');
             state.phase = 'PLAYING';
@@ -2113,12 +2811,21 @@
          14. HUD, 360도 전술 레이더, 화면 외곽 위협 화살표
          ====================================================================== */
       function updateHUD() {
+        const stg = STAGES[state.stageIdx] || STAGES[0];
         const pct = Math.max(0, Math.round((state.shield / state.maxShield) * 100));
         shieldFill.style.width = `${pct}%`;
         shieldFill.classList.toggle('low', pct <= 30);
         shieldPctText.textContent = `${pct}%`;
-        waveText.textContent = String(state.wave);
+        waveText.textContent = `${stg.id}/${STAGES.length}`;
         scoreText.textContent = String(state.score);
+
+        if (state.stagePhase === 'midboss') {
+          stageGoalBadge.textContent = `⚠️ ${stg.name} · 중간보스!`;
+        } else if (state.stagePhase === 'boss') {
+          stageGoalBadge.textContent = `🔥 ${stg.name} · 최종보스!`;
+        } else {
+          stageGoalBadge.textContent = `${stg.icon} ${stg.name} · ${state.stageKills}/${stg.killsToBoss}`;
+        }
 
         const w = WEAPON_TIERS[Math.min(5, state.weaponLevel)];
         weaponBadge.textContent = state.overdriveTimer > 0 ? `${w.name} ⚡` : w.name;
@@ -2325,19 +3032,10 @@
             if (state.overdriveTimer === 0) updateHUD();
           }
 
-          // 웨이브 상승 & 보스 등장
-          const newWave = 1 + Math.floor(state.elapsed / 24);
-          if (newWave > state.wave) {
-            state.wave = newWave;
-            updateHUD();
-            if (state.wave % 3 === 0 && state.bossSpawnedWave !== state.wave) {
-              state.bossSpawnedWave = state.wave;
-              spawnEnemy('boss');
-              showBanner(`⚠️ 경고! 드레드노트 보스 출현!`);
-            } else {
-              showBanner(`⚠️ WAVE ${state.wave} 접근 중!`);
-            }
-          }
+          // 스테이지 진행 (난이도별 스폰 템포 조절)
+          const diffCfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+          const curStg = STAGES[state.stageIdx] || STAGES[0];
+          state.wave = state.stageIdx + 1;
 
           // 연사
           if (state.fireCooldown > 0) state.fireCooldown -= dt;
@@ -2345,14 +3043,15 @@
 
           // 적기 & 코어 스폰
           state.spawnTimer -= dt;
-          if (state.spawnTimer <= 0 && enemies.length < 9 + state.wave) {
+          const maxEnemies = state.stagePhase === 'boss' ? 5 : (state.stagePhase === 'midboss' ? 6 : 8 + state.stageIdx);
+          if (state.spawnTimer <= 0 && enemies.length < maxEnemies) {
             spawnEnemy();
-            state.spawnTimer = Math.max(0.8, 2.3 - state.wave * 0.16);
+            state.spawnTimer = Math.max(0.65, (2.15 - state.stageIdx * 0.14) * diffCfg.spawnMul);
           }
           state.coreTimer -= dt;
           if (state.coreTimer <= 0) {
             spawnQuantumCore();
-            state.coreTimer = 11 + Math.random() * 4;
+            state.coreTimer = 10.5 + Math.random() * 3.5;
           }
 
           // 스마트 조준점 락온 & 곡선 HP 아크 업데이트
@@ -2366,7 +3065,7 @@
               SFX.playLockBeep();
             }
             if (lock.type === 'core') {
-              reticleTargetTag.textContent = '⚡ 양자 자이로 코어 (구구단)';
+              reticleTargetTag.textContent = `⚡ 황금 코어 (${curStg.short} 퀴즈)`;
               retHpTrack.setAttribute('opacity', '0');
               retHpArc.setAttribute('opacity', '0');
             } else {
@@ -2507,15 +3206,65 @@
                 scene.remove(p.mesh); projectiles.splice(i, 1);
 
                 if (e.hp <= 0) {
-                  const big = e.tier === 'cruiser' || e.tier === 'boss';
+                  const big = e.tier === 'cruiser' || e.isMidBoss || e.isBoss;
                   spawnExplosion(e.mesh.position, new THREE.Color(e.radarColor).getHex(), big);
                   SFX.playExplosion(big);
                   spawnDamagePopup(e.mesh.position, `+${e.score}`, '#fde047');
                   state.score += e.score;
                   state.kills++;
-                  updateHUD();
+                  state.stageKills++;
                   scene.remove(e.mesh);
                   enemies.splice(ei, 1);
+
+                  const stg = STAGES[state.stageIdx] || STAGES[0];
+                  if (e.isBoss && state.stagePhase === 'boss') {
+                    state.stagePhase = 'clearing';
+                    state.shield = Math.min(state.maxShield, state.shield + 35);
+                    showBanner(`🎉 ${stg.name} 클리어!`);
+                    updateHUD();
+                    showDialogue(stg.clear, () => {
+                      if (state.stageIdx + 1 >= STAGES.length) {
+                        showVictory();
+                      } else {
+                        enterStage(state.stageIdx + 1);
+                      }
+                    }, 'ally');
+                  } else if (e.isMidBoss && state.stagePhase === 'midboss') {
+                    state.stagePhase = 'normal';
+                    state.shield = Math.min(state.maxShield, state.shield + 20);
+                    showBanner(`💥 중간보스 격파! 실드 +20%`);
+                    if (!state.bossSpawned && state.stageKills >= stg.killsToBoss) {
+                      state.bossSpawned = true;
+                      state.stagePhase = 'boss';
+                      spawnEnemy('boss');
+                      showDialogue(stg.bossIntro, () => {
+                        state.phase = 'PLAYING';
+                        showBanner(`⚠️ 최종보스: ${stg.bossName}!`);
+                        updateHUD();
+                      }, 'boss');
+                    }
+                  } else if (state.stagePhase === 'normal') {
+                    if (stg.killsToMid > 0 && !state.midSpawned && state.stageKills >= stg.killsToMid) {
+                      state.midSpawned = true;
+                      state.stagePhase = 'midboss';
+                      spawnEnemy('midboss');
+                      showDialogue(stg.midIntro || [{ who: 'midboss', text: '내가 상대해 주마!' }], () => {
+                        state.phase = 'PLAYING';
+                        showBanner(`⚠️ 중간보스: ${stg.midLabel}!`);
+                        updateHUD();
+                      }, 'boss');
+                    } else if (!state.bossSpawned && state.stageKills >= stg.killsToBoss) {
+                      state.bossSpawned = true;
+                      state.stagePhase = 'boss';
+                      spawnEnemy('boss');
+                      showDialogue(stg.bossIntro, () => {
+                        state.phase = 'PLAYING';
+                        showBanner(`⚠️ 최종보스: ${stg.bossName}!`);
+                        updateHUD();
+                      }, 'boss');
+                    }
+                  }
+                  updateHUD();
                 }
                 break;
               }
@@ -2577,20 +3326,159 @@
         shockwaves.forEach(s => scene.remove(s.mesh)); shockwaves.length = 0;
       }
 
+      const gyroModal = document.getElementById('gyroModal');
+      const gyroModalMsg = document.getElementById('gyroModalMsg');
+      const btnRequestGyro = document.getElementById('btnRequestGyro');
+      const btnGyroDragFallback = document.getElementById('btnGyroDragFallback');
+      const btnGyro = document.getElementById('btnGyro');
+
+      let gyroDragChosen = false;
+      let gyroListenerAttached = false;
+      let gyroCheckTimer = null;
+
+      function isMobileDevice() {
+        return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '')
+          || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      }
+
+      function attachGyroListeners() {
+        if (gyroListenerAttached) return;
+        gyroListenerAttached = true;
+        window.addEventListener('deviceorientation', onDeviceOrientation, true);
+        if ('ondeviceorientationabsolute' in window) {
+          window.addEventListener('deviceorientationabsolute', onDeviceOrientation, true);
+        }
+      }
+
+      // iPhone Safari/Chrome: 반드시 await 이전(클릭 제스처 동기 구간)에 호출해야 권한 팝업이 뜸!
+      function requestGyroPermissionSync() {
+        if (typeof DeviceOrientationEvent === 'undefined') {
+          return Promise.resolve('unsupported');
+        }
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            return DeviceOrientationEvent.requestPermission().then((res) => {
+              if (res === 'granted') {
+                attachGyroListeners();
+                gyroModal.classList.add('hidden');
+                showBanner('🧭 자이로 센서 연결됨!');
+              }
+              return res;
+            }).catch(() => 'error');
+          } catch (e) {
+            return Promise.resolve('error');
+          }
+        }
+        attachGyroListeners();
+        return Promise.resolve('granted');
+      }
+
+      function scheduleGyroWatchdog() {
+        clearTimeout(gyroCheckTimer);
+        if (!isMobileDevice() || gyroDragChosen || state.hasGyro) return;
+        gyroCheckTimer = setTimeout(() => {
+          if (!state.hasGyro && !gyroDragChosen && (state.phase === 'PLAYING' || state.phase === 'DIALOG')) {
+            gyroModal.classList.remove('hidden');
+          }
+        }, 1200);
+      }
+
+      btnRequestGyro.addEventListener('click', () => {
+        // 클릭 핸들러의 첫 줄에서 동기적으로 권한 요청!
+        const p = requestGyroPermissionSync();
+        gyroModalMsg.textContent = '권한 확인 중... 팝업이 뜨면 "허용"을 눌러주세요!';
+        p.then((res) => {
+          if (res === 'granted') {
+            gyroDragChosen = false;
+            setTimeout(() => {
+              if (state.hasGyro) {
+                gyroModal.classList.add('hidden');
+              } else {
+                gyroModalMsg.innerHTML = '권한은 허용되었지만 센서 신호가 아직 없습니다.<br/>휴대폰을 살짝 좌우로 흔들거나 <strong>다시 허용</strong>을 눌러주세요.';
+              }
+            }, 650);
+          } else if (res === 'denied' || res === 'error') {
+            gyroModalMsg.innerHTML = '⚠️ 자이로 센서 권한이 차단되어 있어요.<br/>아이폰 <strong>설정 → Safari(또는 Chrome) → 동작 및 방향 접근</strong>을 켠 뒤 다시 눌러주세요!';
+          } else {
+            gyroModalMsg.innerHTML = '이 기기에서는 자이로 센서를 찾을 수 없어요. 아래 <strong>드래그 플레이</strong>를 이용해 주세요.';
+          }
+        });
+      });
+
+      btnGyroDragFallback.addEventListener('click', () => {
+        gyroDragChosen = true;
+        gyroModal.classList.add('hidden');
+        showBanner('👆 화면 드래그로 조준합니다');
+      });
+
+      btnGyro.addEventListener('click', () => {
+        gyroDragChosen = false;
+        gyroModalMsg.innerHTML = '아이폰을 돌릴 때마다 화면과 조준점이 함께 따라 움직이려면<br/><strong>동작 및 방향(자이로 센서)</strong> 접근을 허용해 주세요.';
+        gyroModal.classList.remove('hidden');
+      });
+
+      // 난이도 선택 버튼
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.difficulty = btn.dataset.diff || 'normal';
+        });
+      });
+
+      function enterStage(idx) {
+        state.stageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
+        state.stageKills = 0;
+        state.stagePhase = 'normal';
+        state.midSpawned = false;
+        state.bossSpawned = false;
+        state.wave = state.stageIdx + 1;
+        state.spawnTimer = 0.7;
+        state.coreTimer = 6.5;
+        state.timeSinceUpgrade = 0;
+        state.coachActive = false;
+        coachBubble.classList.remove('show');
+        coreBeaconLayer.innerHTML = '';
+        updateHUD();
+
+        const stg = STAGES[state.stageIdx];
+        showDialogue(stg.intro, () => {
+          state.phase = 'PLAYING';
+          showBanner(`${stg.icon} STAGE ${stg.id} · ${stg.name} 시작!`);
+          scheduleGyroWatchdog();
+        }, 'ally');
+      }
+
+      function showVictory() {
+        stopQuizTimer();
+        state.phase = 'VICTORY';
+        state.isFiring = false;
+        state.coachActive = false;
+        coachBubble.classList.remove('show');
+        coreBeaconLayer.innerHTML = '';
+        btnFire.classList.remove('firing');
+        hudLayer.classList.add('hidden');
+        smartReticle.classList.add('hidden');
+        edgeIndicators.innerHTML = '';
+        document.getElementById('vicScore').textContent = String(state.score);
+        document.getElementById('vicDiff').textContent = (DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal).label;
+        document.getElementById('vicKills').textContent = `${state.kills}대`;
+        document.getElementById('vicSolved').textContent = `${state.solvedCount}문제`;
+        victoryScreen.classList.remove('hidden');
+        SFX.playChime([523.25, 659.25, 783.99, 1046.5, 1318.5]);
+      }
+
       function startGame() {
+        stopQuizTimer();
         clearWorld();
-        state.phase = 'PLAYING';
+        const selectedStage = parseInt(stageSelect.value || '0', 10) || 0;
         state.shield = 100;
         state.score = 0;
-        state.wave = 1;
         state.weaponLevel = 1;
         state.overdriveTimer = 0;
         state.kills = 0;
         state.solvedCount = 0;
         state.elapsed = 0;
-        state.spawnTimer = 0.8;
-        state.coreTimer = 6.5;
-        state.bossSpawnedWave = 0;
         state.isFiring = false;
         state.timeSinceUpgrade = 0;
         state.coachActive = false;
@@ -2600,25 +3488,30 @@
         coreBeaconLayer.innerHTML = '';
 
         syncTurretVisuals(1);
-        updateHUD();
         startScreen.classList.add('hidden');
         gameOverScreen.classList.add('hidden');
+        victoryScreen.classList.add('hidden');
         quizModal.classList.add('hidden');
         hudLayer.classList.remove('hidden');
         smartReticle.classList.remove('hidden');
-        showBanner('🚀 출격 완료! 적 함대를 격추하라!');
+        enterStage(selectedStage);
       }
 
       function endGame() {
+        stopQuizTimer();
+        clearTimeout(gyroCheckTimer);
         state.phase = 'GAMEOVER';
         state.isFiring = false;
         state.coachActive = false;
         coachBubble.classList.remove('show');
         coreBeaconLayer.innerHTML = '';
+        rpgDialog.classList.add('hidden');
         btnFire.classList.remove('firing');
         hudLayer.classList.add('hidden');
         smartReticle.classList.add('hidden');
         edgeIndicators.innerHTML = '';
+        const stg = STAGES[state.stageIdx] || STAGES[0];
+        document.getElementById('goStageDesc').textContent = `도달: ${stg.id}단계 · ${stg.name} (${(DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal).label})`;
         document.getElementById('goScore').textContent = String(state.score);
         document.getElementById('goLevel').textContent = `LV.${state.weaponLevel}`;
         document.getElementById('goKills').textContent = `${state.kills}대`;
@@ -2628,6 +3521,9 @@
 
       async function launchAR() {
         SFX.init();
+        // 중요: iPhone Safari/Chrome에서는 await getUserMedia() 이전에 동기적으로 호출해야 권한 팝업이 정상 표시됨!
+        const gyroPromise = requestGyroPermissionSync();
+
         if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
           try {
             const stream = await navigator.mediaDevices.getUserMedia({
@@ -2646,21 +3542,20 @@
             btnModeToggle.textContent = '🌌 우주';
           }
         }
-        if (typeof DeviceOrientationEvent !== 'undefined') {
-          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-            try {
-              const res = await DeviceOrientationEvent.requestPermission();
-              if (res === 'granted') window.addEventListener('deviceorientation', onDeviceOrientation, true);
-            } catch (e) {}
-          } else {
-            window.addEventListener('deviceorientation', onDeviceOrientation, true);
-          }
-        }
+
+        const gyroRes = await gyroPromise;
         startGame();
+        if (isMobileDevice() && gyroRes !== 'granted') {
+          gyroModal.classList.remove('hidden');
+        }
       }
 
       document.getElementById('btnStartAR').addEventListener('click', launchAR);
       document.getElementById('btnRestartAR').addEventListener('click', startGame);
+      document.getElementById('btnPlayAgain').addEventListener('click', () => {
+        stageSelect.value = '0';
+        startGame();
+      });
 
       btnRecenter.addEventListener('click', () => {
         recenterView();
