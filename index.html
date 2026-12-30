@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>매일 밤 미니 게임 아케이드</title>
+  <style>
+    :root {
+      --bg: #070d18;
+      --surface: rgba(17, 26, 44, 0.85);
+      --surface-hover: rgba(25, 38, 64, 0.95);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #fbbf24;
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(251, 191, 36, 0.14), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(52, 211, 153, 0.1), transparent 45%),
+        var(--bg);
+      padding: 36px 20px 64px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      text-decoration: none;
+      color: inherit;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .card:hover,
+    .card:focus-visible {
+      transform: translateY(-4px);
+      border-color: rgba(56, 189, 248, 0.45);
+      background: var(--surface-hover);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      outline: none;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .emoji {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .day-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-2);
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .card h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      font-size: 14px;
+      color: var(--muted);
+      flex: 1;
+      margin-bottom: 18px;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .tag {
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.12);
+      padding: 4px 9px;
+      border-radius: 8px;
+    }
+
+    .play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #06101c;
+      background: linear-gradient(135deg, #38bdf8, #7dd3fc);
+    }
+
+    .card.boom .play-btn {
+      background: linear-gradient(135deg, #fbbf24, #fde047);
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 48px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="eyebrow">Nightly Game Lab</div>
+      <h1>아들과 매일 밤 만드는 게임</h1>
+      <p>하루에 한 개씩 함께 아이디어를 내고 만드는 싱글 HTML 미니 게임 모음입니다. 카드를 눌러 바로 플레이하세요.</p>
+    </header>
+
+    <main class="grid">
+      <a class="card" href="./games/ar-space-turret/">
+        <div class="card-top">
+          <div class="emoji">🚀</div>
+          <span class="day-badge">2026.12.29</span>
+        </div>
+        <h2>AR 스페이스 터렛: 구구단 디펜스</h2>
+        <p>3D 우주 터렛으로 구구단 문제를 풀며 몰려오는 적을 막아내는 디펜스 게임입니다.</p>
+        <div class="tags">
+          <span class="tag">3D / Three.js</span>
+          <span class="tag">구구단</span>
+          <span class="tag">디펜스</span>
+        </div>
+        <span class="play-btn">게임 시작하기 →</span>
+      </a>
+
+      <a class="card boom" href="./games/boom/">
+        <div class="card-top">
+          <div class="emoji">💣</div>
+          <span class="day-badge">2026.12.30</span>
+        </div>
+        <h2>붐 폭탄게임 (BOOM!)</h2>
+        <p>부채꼴 손패 UI와 QR 코드 기반 2~4인 실시간 멀티플레이어를 지원하는 카드 폭탄게임입니다.</p>
+        <div class="tags">
+          <span class="tag">카드게임</span>
+          <span class="tag">QR 멀티플레이</span>
+          <span class="tag">WebRTC</span>
+        </div>
+        <span class="play-btn">게임 시작하기 →</span>
+      </a>
+    </main>
+
+    <footer>
+      <p>새로운 게임을 추가할 때는 <code>games/&lt;게임이름&gt;/index.html</code>에 파일을 넣고 이 페이지에 카드를 추가하세요.</p>
+    </footer>
+  </div>
+</body>
+</html>

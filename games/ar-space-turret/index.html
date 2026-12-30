@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AR 스페이스 터렛: 구구단 디펜스</title>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* ==========================================================================
+       1. 디자인 토큰 및 기본 리셋 (Aerospace Glassmorphism HUD)
+       ========================================================================== */
+    :root {
+      --cyan: #22d3ee;
+      --cyan-soft: rgba(34, 211, 238, 0.35);
+      --gold: #fbbf24;
+      --gold-bright: #fde047;
+      --danger: #f43f5e;
+      --emerald: #34d399;
+      --violet: #c084fc;
+      --glass-bg: rgba(7, 16, 30, 0.68);
+      --glass-border: rgba(56, 189, 248, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #030712;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Pretendard", sans-serif;
+      touch-action: none;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ==========================================================================
+       2. AR 카메라 비디오 & WebGL 3D 캔버스
+       ========================================================================== */
+    #arVideo {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+    #arVideo.active { opacity: 1; }
+
+    #webglCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      display: block;
+    }
+
+    /* 콕핏 곡면 바이저 비네트 & 데미지 피격 플래시 */
+    .visor-frame {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+      background: radial-gradient(circle at 50% 50%, transparent 62%, rgba(2, 8, 18, 0.52) 100%);
+    }
+    .visor-bracket {
+      position: fixed;
+      inset: 10px;
+      pointer-events: none;
+      z-index: 9;
+      border-radius: 26px;
+      border: 1px solid rgba(56, 189, 248, 0.16);
+    }
+    .visor-corner {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-color: rgba(34, 211, 238, 0.72);
+      border-style: solid;
+    }
+    .vc-tl { top: -1px; left: -1px; border-width: 2.5px 0 0 2.5px; border-radius: 18px 0 0 0; }
+    .vc-tr { top: -1px; right: -1px; border-width: 2.5px 2.5px 0 0; border-radius: 0 18px 0 0; }
+    .vc-bl { bottom: -1px; left: -1px; border-width: 0 0 2.5px 2.5px; border-radius: 0 0 0 18px; }
+    .vc-br { bottom: -1px; right: -1px; border-width: 0 2.5px 2.5px 0; border-radius: 0 0 18px 0; }
+
+    #damageFlash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 16;
+      box-shadow: inset 0 0 100px 35px rgba(244, 63, 94, 0);
+      transition: box-shadow 0.16s ease;
+    }
+    #damageFlash.hit {
+      box-shadow: inset 0 0 130px 55px rgba(244, 63, 94, 0.78);
+    }
+
+    body.shake {
+      animation: cockpitShake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+    @keyframes cockpitShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      20% { transform: translate3d(-8px, -4px, 0); }
+      40% { transform: translate3d(8px, 5px, 0); }
+      60% { transform: translate3d(-6px, 3px, 0); }
+      80% { transform: translate3d(4px, -3px, 0); }
+    }
+
+    /* ==========================================================================
+       3. 콕핏 HUD 레이어 (상단 텔레메트리 / 스마트 조준점 / 레이더 / 발사)
+       ========================================================================== */
+    #hudLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .top-telemetry {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      pointer-events: auto;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .glass-pill {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 6px 11px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .shield-box {
+      flex: 1;
+      max-width: 205px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+    }
+    .shield-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--cyan);
+    }
+    .shield-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      overflow: hidden;
+    }
+    #shieldFill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #0284c7, #22d3ee, #67e8f9);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+    #shieldFill.low {
+      background: linear-gradient(90deg, #be123c, #f43f5e, #fb923c);
+    }
+
+    .telemetry-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+    .telemetry-stat small {
+      font-size: 0.58rem;
+      font-weight: 800;
+      color: #94a3b8;
+      letter-spacing: 0.06em;
+    }
+    .telemetry-stat strong {
+      font-size: 0.96rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .weapon-tier-badge {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      background: rgba(6, 22, 42, 0.8);
+      border: 1.5px solid var(--cyan);
+      color: #e0f2fe;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.3);
+      white-space: nowrap;
+    }
+    .weapon-tier-badge.lv2 { border-color: var(--emerald); color: #d1fae5; box-shadow: 0 0 14px rgba(52, 211, 153, 0.38); }
+    .weapon-tier-badge.lv3 { border-color: var(--gold); color: #fef3c7; box-shadow: 0 0 14px rgba(251, 191, 36, 0.45); }
+    .weapon-tier-badge.lv4 { border-color: var(--violet); color: #f3e8ff; box-shadow: 0 0 16px rgba(192, 132, 252, 0.5); }
+    .weapon-tier-badge.lv5 {
+      border-color: #fde047;
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.45), rgba(251, 191, 36, 0.4));
+      color: #fff;
+      box-shadow: 0 0 20px rgba(253, 224, 71, 0.65);
+    }
+
+    .mini-ctrl-group {
+      display: flex;
+      gap: 5px;
+    }
+    .mini-ctrl-btn {
+      height: 31px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      background: var(--glass-bg);
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .mini-ctrl-btn:active { transform: scale(0.93); }
+
+    /* 스마트 동적 조준점 (SVG 홀로그램 + 곡선 HP 아크) */
+    #smartReticle {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 116px;
+      height: 116px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 13;
+      transition: transform 0.14s ease;
+    }
+    #smartReticle svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .ret-outer-ring {
+      transform-origin: 58px 58px;
+      animation: retSpin 12s linear infinite;
+      transition: stroke 0.15s;
+    }
+    .ret-lock-diamond {
+      transform-origin: 58px 58px;
+      opacity: 0;
+      transform: scale(1.35) rotate(45deg);
+      transition: opacity 0.14s, transform 0.16s cubic-bezier(0.22, 1.4, 0.36, 1), stroke 0.15s;
+    }
+    #smartReticle.locked-enemy .ret-lock-diamond {
+      opacity: 1;
+      transform: scale(1) rotate(45deg);
+      stroke: #f43f5e;
+    }
+    #smartReticle.locked-core .ret-lock-diamond {
+      opacity: 1;
+      transform: scale(1) rotate(45deg);
+      stroke: #fde047;
+    }
+    #smartReticle.locked-enemy .ret-outer-ring { stroke: rgba(244, 63, 94, 0.85); }
+    #smartReticle.locked-core .ret-outer-ring { stroke: rgba(253, 224, 71, 0.95); }
+
+    #reticleTargetTag {
+      position: absolute;
+      top: 116px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.66rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(5, 12, 24, 0.82);
+      border: 1px solid transparent;
+      opacity: 0;
+      transition: opacity 0.14s;
+    }
+    #smartReticle.locked-enemy #reticleTargetTag {
+      opacity: 1;
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.75);
+    }
+    #smartReticle.locked-core #reticleTargetTag {
+      opacity: 1;
+      color: #fde047;
+      border-color: rgba(253, 224, 71, 0.85);
+    }
+
+    @keyframes retSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* 화면 외곽 위협 방향 화살표 */
+    #edgeIndicators {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 11;
+    }
+    .edge-arrow {
+      position: absolute;
+      width: 0;
+      height: 0;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-bottom: 15px solid #f43f5e;
+      filter: drop-shadow(0 0 8px rgba(244, 63, 94, 0.9));
+      transform-origin: center center;
+      opacity: 0.9;
+    }
+    .edge-arrow.core {
+      border-bottom-color: #fde047;
+      filter: drop-shadow(0 0 10px rgba(253, 224, 71, 0.95));
+    }
+
+    /* 하단 HUD: 360도 레이더 + 대형 발사 버튼 */
+    .bottom-controls {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-bottom: 2px;
+      pointer-events: none;
+    }
+
+    .radar-shell {
+      position: relative;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(6, 26, 44, 0.84) 0%, rgba(3, 12, 24, 0.94) 100%);
+      border: 2px solid rgba(34, 211, 238, 0.55);
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.22), inset 0 0 18px rgba(34, 211, 238, 0.18);
+      overflow: hidden;
+      pointer-events: auto;
+    }
+    #radarCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #btnFire {
+      pointer-events: auto;
+      width: 98px;
+      height: 98px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(253, 224, 71, 0.9);
+      background: radial-gradient(circle at 35% 28%, rgba(251, 113, 133, 0.92) 0%, rgba(225, 29, 72, 0.88) 55%, rgba(136, 19, 55, 0.92) 100%);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #fff;
+      font-family: inherit;
+      font-size: 1.02rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(225, 29, 72, 0.6), inset 0 4px 12px rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.1s ease;
+    }
+    #btnFire:active, #btnFire.firing {
+      transform: scale(0.91);
+      box-shadow: 0 0 40px rgba(253, 224, 71, 0.85), inset 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ==========================================================================
+       4. 플로팅 배너 & 3D 투영 데미지/점수 팝업
+       ========================================================================== */
+    #eventBanner {
+      position: fixed;
+      left: 50%;
+      top: 24%;
+      transform: translate(-50%, -50%) scale(0.82);
+      z-index: 25;
+      pointer-events: none;
+      padding: 10px 24px;
+      border-radius: 16px;
+      background: rgba(5, 16, 32, 0.92);
+      border: 2px solid var(--gold);
+      color: var(--gold-bright);
+      font-size: 1.18rem;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 0 32px rgba(251, 191, 36, 0.5);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1.4, 0.36, 1);
+    }
+    #eventBanner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #popupLayer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      overflow: hidden;
+    }
+    .dmg-popup {
+      position: absolute;
+      font-weight: 900;
+      font-size: 0.92rem;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+      transform: translate(-50%, -50%);
+      animation: dmgFloat 0.72s ease-out forwards;
+      white-space: nowrap;
+    }
+    @keyframes dmgFloat {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
+      25% { opacity: 1; transform: translate(-50%, -75%) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(0.95); }
+    }
+
+    /* ==========================================================================
+       5. 오버레이 모달 (타이틀 / 구구단 업그레이드 터미널 / 게임 오버)
+       ========================================================================== */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(3, 9, 20, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .terminal-card {
+      width: 100%;
+      max-width: 396px;
+      background: linear-gradient(160deg, rgba(12, 26, 48, 0.95) 0%, rgba(5, 12, 24, 0.98) 100%);
+      border: 1.5px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 22px 18px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 32px rgba(34, 211, 238, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-main {
+      font-size: clamp(1.5rem, 5.8vw, 1.92rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      background: linear-gradient(180deg, #ffffff 0%, #67e8f9 55%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .briefing-box {
+      text-align: left;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.82rem;
+      line-height: 1.58;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .btn-launch {
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 16px;
+      border: 2px solid #67e8f9;
+      background: linear-gradient(135deg, #06b6d4 0%, #2563eb 100%);
+      color: #fff;
+      font-family: inherit;
+      font-size: 1.06rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 26px rgba(6, 182, 212, 0.45);
+      transition: transform 0.12s ease;
+    }
+    .btn-launch:active { transform: scale(0.96); }
+
+    /* 구구단 전술 업그레이드 터미널 */
+    #quizModal .terminal-card {
+      border-color: rgba(251, 191, 36, 0.72);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82), 0 0 38px rgba(251, 191, 36, 0.28);
+    }
+    #quizModal .terminal-card.wrong-shake {
+      animation: termShake 0.35s ease;
+    }
+    @keyframes termShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px); }
+      50% { transform: translateX(10px); }
+      75% { transform: translateX(-6px); }
+    }
+
+    .quiz-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .q-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.3);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      transition: all 0.2s;
+    }
+    .q-dot.done { background: var(--emerald); border-color: #a7f3d0; box-shadow: 0 0 10px var(--emerald); }
+    .q-dot.current { background: var(--gold); border-color: #fef08a; transform: scale(1.25); box-shadow: 0 0 12px var(--gold); }
+
+    .quiz-eq-box {
+      background: rgba(2, 8, 18, 0.82);
+      border: 1.5px solid rgba(251, 191, 36, 0.55);
+      border-radius: 18px;
+      padding: 18px 10px;
+      font-size: clamp(2.15rem, 9vw, 2.75rem);
+      font-weight: 900;
+      color: var(--gold-bright);
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+    }
+
+    .quiz-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .quiz-btn {
+      padding: 16px 10px;
+      border-radius: 16px;
+      border: 2px solid rgba(34, 211, 238, 0.48);
+      background: linear-gradient(180deg, rgba(16, 38, 70, 0.94), rgba(8, 20, 40, 0.98));
+      color: #fff;
+      font-family: inherit;
+      font-size: 1.5rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s, border-color 0.15s;
+    }
+    .quiz-btn:active { transform: scale(0.94); }
+    .quiz-btn.correct { background: linear-gradient(135deg, #059669, #10b981); border-color: #a7f3d0; }
+    .quiz-btn.wrong { background: linear-gradient(135deg, #be123c, #f43f5e); border-color: #fecdd3; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .stat-tile {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .stat-tile span { font-size: 0.72rem; color: #94a3b8; font-weight: 700; }
+    .stat-tile strong { font-size: 1.25rem; font-weight: 900; color: var(--gold-bright); }
+  </style>
+</head>
+<body>
+  <!-- 후면 카메라 AR 피드 -->
+  <video id="arVideo" autoplay playsinline muted></video>
+
+  <!-- Three.js 투명 WebGL 3D 캔버스 -->
+  <canvas id="webglCanvas"></canvas>
+
+  <!-- 콕핏 바이저 프레임 & 피격 플래시 -->
+  <div class="visor-frame" aria-hidden="true"></div>
+  <div class="visor-bracket" aria-hidden="true">
+    <div class="visor-corner vc-tl"></div>
+    <div class="visor-corner vc-tr"></div>
+    <div class="visor-corner vc-bl"></div>
+    <div class="visor-corner vc-br"></div>
+  </div>
+  <div id="damageFlash"></div>
+  <div id="edgeIndicators"></div>
+  <div id="popupLayer"></div>
+  <div id="eventBanner">LEVEL UP!</div>
+
+  <!-- 스마트 동적 조준점 (SVG 홀로그램 + 곡선 타겟 HP 아크) -->
+  <div id="smartReticle" class="hidden">
+    <svg viewBox="0 0 116 116">
+      <!-- 외곽 회전 링 -->
+      <circle class="ret-outer-ring" cx="58" cy="58" r="42" fill="none" stroke="rgba(34,211,238,0.65)" stroke-width="1.6" stroke-dasharray="14 8 4 8" />
+      <!-- 십자 눈금 -->
+      <line x1="8" y1="58" x2="26" y2="58" stroke="rgba(34,211,238,0.75)" stroke-width="1.6" />
+      <line x1="90" y1="58" x2="108" y2="58" stroke="rgba(34,211,238,0.75)" stroke-width="1.6" />
+      <line x1="58" y1="8" x2="58" y2="26" stroke="rgba(34,211,238,0.75)" stroke-width="1.6" />
+      <line x1="58" y1="90" x2="58" y2="108" stroke="rgba(34,211,238,0.75)" stroke-width="1.6" />
+      <!-- 락온 다이아몬드 -->
+      <rect class="ret-lock-diamond" x="34" y="34" width="48" height="48" rx="4" fill="none" stroke="#f43f5e" stroke-width="2.2" />
+      <!-- 타겟 곡선 HP 아크 (우측) -->
+      <circle id="retHpTrack" cx="58" cy="58" r="50" fill="none" stroke="rgba(15,23,42,0.7)" stroke-width="4" stroke-dasharray="110 314" stroke-dashoffset="-25" opacity="0" />
+      <circle id="retHpArc" cx="58" cy="58" r="50" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round" stroke-dasharray="110 314" stroke-dashoffset="-25" opacity="0" />
+      <!-- 중앙 도트 -->
+      <circle cx="58" cy="58" r="3" fill="#22d3ee" />
+    </svg>
+    <div id="reticleTargetTag">TARGET LOCK</div>
+  </div>
+
+  <!-- 콕핏 HUD -->
+  <div id="hudLayer" class="hidden">
+    <div class="top-telemetry">
+      <div class="hud-row">
+        <div class="glass-pill shield-box">
+          <div class="shield-header">
+            <span>🛡️ 실드 내구도</span>
+            <span id="shieldPctText">100%</span>
+          </div>
+          <div class="shield-track">
+            <div id="shieldFill"></div>
+          </div>
+        </div>
+
+        <div class="glass-pill">
+          <div class="telemetry-stat">
+            <small>WAVE</small>
+            <strong id="waveText" style="color:#67e8f9;">1</strong>
+          </div>
+          <div class="telemetry-stat">
+            <small>SCORE</small>
+            <strong id="scoreText" style="color:#fde047;">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-row">
+        <div id="weaponBadge" class="weapon-tier-badge">LV.1 프리시전 레이저</div>
+        <div class="mini-ctrl-group">
+          <button id="btnRecenter" class="mini-ctrl-btn" type="button">🎯 시점 정렬</button>
+          <button id="btnModeToggle" class="mini-ctrl-btn" type="button">🌌 우주</button>
+          <button id="btnMute" class="mini-ctrl-btn" type="button">🔊</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-controls">
+      <div class="radar-shell" aria-label="360도 전술 레이더">
+        <canvas id="radarCanvas" width="116" height="116"></canvas>
+      </div>
+      <button id="btnFire" type="button">
+        <span style="font-size:1.35rem;">🔥</span>
+        <span>FIRE</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 1. 타이틀 화면 -->
+  <div id="startScreen" class="overlay-backdrop">
+    <div class="terminal-card">
+      <div style="font-size:2.9rem; line-height:1;">🛸</div>
+      <h1 class="title-main">AR 스페이스 터렛:<br/>구구단 디펜스</h1>
+      <p style="font-size:0.84rem; color:#94a3b8; font-weight:700;">
+        실제 공간으로 침공하는 3D 우주 함대를 격추하라!
+      </p>
+
+      <div class="briefing-box">
+        <div>📷 <strong>카메라 &amp; 자이로</strong>로 방 안 사방을 둘러보며 조준하세요. (PC에서는 화면 드래그로 회전!)</div>
+        <div>📡 <strong>360° 레이더</strong>와 화면 가장자리 <strong>위협 화살표</strong>로 접근하는 적기를 파악하세요.</div>
+        <div>⚡ 황금빛 <strong>양자 자이로 코어</strong>를 맞추면 <strong>구구단 업그레이드 터미널</strong>이 열립니다!</div>
+        <div>🔥 5단계 무기 진화: <strong>레이저 → 트윈 플라즈마 → 트리플 블래스터 → 쿼드 유도 미사일 → 하이퍼 노바</strong></div>
+      </div>
+
+      <button id="btnStartAR" class="btn-launch" type="button">
+        🚀 출격 시작
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. 구구단 전술 무기 업그레이드 터미널 -->
+  <div id="quizModal" class="overlay-backdrop hidden">
+    <div id="quizCard" class="terminal-card">
+      <div style="font-size:0.78rem; font-weight:900; color:#fde047; letter-spacing:0.08em;">
+        ⚡ 전술 무기 업그레이드 터미널
+      </div>
+      <div id="quizSubTitle" style="font-size:0.84rem; color:#cbd5e1; font-weight:700;">
+        LV.2 트윈 플라즈마 해금까지 1문제!
+      </div>
+
+      <div id="quizDots" class="quiz-dots"></div>
+      <div id="quizEq" class="quiz-eq-box">7 × 8 = ?</div>
+      <div id="quizChoices" class="quiz-grid"></div>
+      <div id="quizFeedback" style="min-height:22px; font-size:0.88rem; font-weight:800;"></div>
+    </div>
+  </div>
+
+  <!-- 3. 게임 오버 화면 -->
+  <div id="gameOverScreen" class="overlay-backdrop hidden">
+    <div class="terminal-card">
+      <div style="font-size:2.8rem;">💥</div>
+      <h2 style="font-size:1.5rem; font-weight:900; color:#fda4af;">실드 완전 파괴</h2>
+      <p style="font-size:0.84rem; color:#cbd5e1;">훌륭한 방어전이었습니다, 사령관님!</p>
+
+      <div class="stats-grid">
+        <div class="stat-tile"><span>최종 점수</span><strong id="goScore">0</strong></div>
+        <div class="stat-tile"><span>최고 무기 등급</span><strong id="goLevel">LV.1</strong></div>
+        <div class="stat-tile"><span>격추한 함선</span><strong id="goKills">0대</strong></div>
+        <div class="stat-tile"><span>정답 구구단</span><strong id="goSolved">0문제</strong></div>
+      </div>
+
+      <button id="btnRestartAR" class="btn-launch" type="button">
+        🚀 다시 출격하기
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * AR 스페이스 터렛: 구구단 디펜스 (GUGUDAN AR DEFENDER)
+     * Procedural PBR Materials + PMREM Environment + Multi-part 3D Spacecraft
+     * First-Person Recoiling Turret Cannons + Quantum Gyro-Core + Web Audio SFX
+     */
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. Web Audio API 다층 합성 효과음 엔진
+         ====================================================================== */
+      const SFX = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        },
+        playWeapon(lv) {
+          if (this.muted) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = lv >= 5 ? 'sawtooth' : (lv === 4 ? 'triangle' : (lv >= 2 ? 'square' : 'sawtooth'));
+            const f0 = [0, 860, 720, 560, 440, 1180][Math.min(5, lv)];
+            const f1 = [0, 160, 140, 110, 180, 190][Math.min(5, lv)];
+            osc.frequency.setValueAtTime(f0, now);
+            osc.frequency.exponentialRampToValueAtTime(f1, now + 0.12);
+            gain.gain.setValueAtTime(lv >= 4 ? 0.15 : 0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.14);
+          } catch (e) {}
+        },
+        playMetalHit() {
+          if (this.muted) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1250, now);
+            osc.frequency.exponentialRampToValueAtTime(480, now + 0.045);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.055);
+          } catch (e) {}
+        },
+        playExplosion(big) {
+          if (this.muted) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const dur = big ? 0.62 : 0.32;
+            const len = Math.floor(this.ctx.sampleRate * dur);
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(big ? 480 : 720, now);
+            lp.frequency.exponentialRampToValueAtTime(45, now + dur);
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(big ? 0.45 : 0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            src.connect(lp); lp.connect(gain); gain.connect(this.ctx.destination);
+            src.start(now);
+          } catch (e) {}
+        },
+        playLockBeep() {
+          if (this.muted) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1480, now);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.045);
+          } catch (e) {}
+        },
+        playChime(notes) {
+          if (this.muted) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            notes.forEach((f, i) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              const t = now + i * 0.075;
+              osc.frequency.setValueAtTime(f, t);
+              gain.gain.setValueAtTime(0.18, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+              osc.connect(gain); gain.connect(this.ctx.destination);
+              osc.start(t); osc.stop(t + 0.26);
+            });
+          } catch (e) {}
+        },
+        playWrong() {
+          if (this.muted) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(195, now);
+            osc.frequency.linearRampToValueAtTime(115, now + 0.26);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.3);
+          } catch (e) {}
+        }
+      };
+
+      /* ======================================================================
+         2. DOM 캐시 & 무기 등급 정의
+         ====================================================================== */
+      const arVideo = document.getElementById('arVideo');
+      const webglCanvas = document.getElementById('webglCanvas');
+      const radarCanvas = document.getElementById('radarCanvas');
+      const radarCtx = radarCanvas.getContext('2d');
+
+      const startScreen = document.getElementById('startScreen');
+      const quizModal = document.getElementById('quizModal');
+      const quizCard = document.getElementById('quizCard');
+      const gameOverScreen = document.getElementById('gameOverScreen');
+      const hudLayer = document.getElementById('hudLayer');
+      const smartReticle = document.getElementById('smartReticle');
+      const reticleTargetTag = document.getElementById('reticleTargetTag');
+      const retHpTrack = document.getElementById('retHpTrack');
+      const retHpArc = document.getElementById('retHpArc');
+      const edgeIndicators = document.getElementById('edgeIndicators');
+      const damageFlash = document.getElementById('damageFlash');
+      const popupLayer = document.getElementById('popupLayer');
+      const eventBanner = document.getElementById('eventBanner');
+
+      const shieldFill = document.getElementById('shieldFill');
+      const shieldPctText = document.getElementById('shieldPctText');
+      const waveText = document.getElementById('waveText');
+      const scoreText = document.getElementById('scoreText');
+      const weaponBadge = document.getElementById('weaponBadge');
+      const btnFire = document.getElementById('btnFire');
+      const btnRecenter = document.getElementById('btnRecenter');
+      const btnModeToggle = document.getElementById('btnModeToggle');
+      const btnMute = document.getElementById('btnMute');
+
+      const quizSubTitle = document.getElementById('quizSubTitle');
+      const quizDots = document.getElementById('quizDots');
+      const quizEq = document.getElementById('quizEq');
+      const quizChoices = document.getElementById('quizChoices');
+      const quizFeedback = document.getElementById('quizFeedback');
+
+      const WEAPON_TIERS = [
+        null,
+        { name: 'LV.1 프리시전 레이저', cls: '', fireRate: 0.23, dmg: 1.1, glow: 0x22d3ee },
+        { name: 'LV.2 트윈 플라즈마', cls: 'lv2', fireRate: 0.21, dmg: 1.45, glow: 0x34d399 },
+        { name: 'LV.3 트리플 블래스터', cls: 'lv3', fireRate: 0.21, dmg: 1.8, glow: 0xfbbf24 },
+        { name: 'LV.4 쿼드 유도 미사일', cls: 'lv4', fireRate: 0.27, dmg: 2.3, glow: 0xc084fc },
+        { name: 'LV.5 하이퍼 노바', cls: 'lv5', fireRate: 0.19, dmg: 3.1, glow: 0xfde047 }
+      ];
+
+      const state = {
+        phase: 'START', // START | PLAYING | QUIZ | GAMEOVER
+        shield: 100,
+        maxShield: 100,
+        score: 0,
+        wave: 1,
+        weaponLevel: 1,
+        overdriveTimer: 0,
+        kills: 0,
+        solvedCount: 0,
+        elapsed: 0,
+        spawnTimer: 1.0,
+        coreTimer: 7.5,
+        bossSpawnedWave: 0,
+        fireCooldown: 0,
+        isFiring: false,
+        hasCamera: false,
+        useARCamera: false,
+        hasGyro: false,
+        lastLockedId: null
+      };
+
+      const quizState = { needed: 1, solved: 0, answer: 0, locked: false };
+
+      /* ======================================================================
+         3. Three.js 렌더러 + ACESFilmicToneMapping + PMREM 환경맵
+         ====================================================================== */
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 240);
+      camera.position.set(0, 0, 0);
+      scene.add(camera); // 1인칭 터렛 포신이 카메라에 붙어 렌더링되도록 씬에 추가
+
+      const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.25;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      // 절차적 SF 스튜디오/성운 환경맵 (금속 우주선 반사광의 핵심)
+      (function buildEnvironmentMap() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        g.addColorStop(0, '#1e3a5f');
+        g.addColorStop(0.35, '#0f172a');
+        g.addColorStop(0.55, '#020617');
+        g.addColorStop(1, '#1e1b4b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 256);
+
+        // 밝은 스튜디오/항성 하이라이트 스트립
+        const spots = [
+          { x: 110, y: 65, r: 90, col: 'rgba(125, 211, 252, 0.95)' },
+          { x: 390, y: 55, r: 75, col: 'rgba(253, 224, 71, 0.85)' },
+          { x: 260, y: 120, r: 110, col: 'rgba(192, 132, 252, 0.5)' },
+          { x: 80, y: 200, r: 80, col: 'rgba(56, 189, 248, 0.45)' }
+        ];
+        spots.forEach(s => {
+          const rg = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, s.r);
+          rg.addColorStop(0, s.col);
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rg;
+          ctx.fillRect(0, 0, 512, 256);
+        });
+
+        const envTex = new THREE.CanvasTexture(c);
+        envTex.mapping = THREE.EquirectangularReflectionMapping;
+        envTex.encoding = THREE.sRGBEncoding;
+
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        pmrem.compileEquirectangularShader();
+        scene.environment = pmrem.fromEquirectangular(envTex).texture;
+        envTex.dispose();
+        pmrem.dispose();
+      })();
+
+      // 3점 조명 (키 라이트 + 림 라이트 + 앰비언트)
+      scene.add(new THREE.AmbientLight(0xcbd5e1, 0.55));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+      keyLight.position.set(14, 22, 16);
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.95);
+      rimLight.position.set(-18, -10, -14);
+      scene.add(rimLight);
+
+      /* ======================================================================
+         4. 절차적 PBR 텍스처 생성기 (장갑 패널, 리벳, 글로우 스프라이트)
+         ====================================================================== */
+      function createHullTextureSet(baseHex, panelHex, stripeHex) {
+        const size = 256;
+        // 1) Albedo Map
+        const ac = document.createElement('canvas');
+        ac.width = size; ac.height = size;
+        const actx = ac.getContext('2d');
+        actx.fillStyle = baseHex;
+        actx.fillRect(0, 0, size, size);
+
+        // 장갑 패널 블록
+        actx.fillStyle = panelHex;
+        actx.fillRect(10, 10, 110, 110);
+        actx.fillRect(132, 128, 114, 116);
+
+        // 미세 웨더링(스크래치)
+        actx.strokeStyle = 'rgba(255,255,255,0.08)';
+        actx.lineWidth = 1;
+        for (let i = 0; i < 36; i++) {
+          const x = Math.random() * size, y = Math.random() * size;
+          actx.beginPath(); actx.moveTo(x, y); actx.lineTo(x + 18, y + (Math.random() - 0.5) * 4); actx.stroke();
+        }
+
+        // 위험 스트라이프 / 강조 라인
+        actx.fillStyle = stripeHex;
+        actx.fillRect(0, 116, size, 10);
+
+        // 패널 이음새 & 리벳
+        actx.strokeStyle = 'rgba(0,0,0,0.55)';
+        actx.lineWidth = 2;
+        actx.strokeRect(8, 8, 114, 114);
+        actx.strokeRect(130, 8, 118, 114);
+        actx.strokeRect(8, 130, 114, 118);
+        actx.strokeRect(130, 130, 118, 118);
+
+        actx.fillStyle = 'rgba(255,255,255,0.28)';
+        for (let x = 18; x < size; x += 28) {
+          actx.fillRect(x, 14, 3, 3);
+          actx.fillRect(x, 136, 3, 3);
+        }
+
+        // 2) Bump Map
+        const bc = document.createElement('canvas');
+        bc.width = size; bc.height = size;
+        const bctx = bc.getContext('2d');
+        bctx.fillStyle = '#808080';
+        bctx.fillRect(0, 0, size, size);
+        bctx.strokeStyle = '#181818';
+        bctx.lineWidth = 3;
+        bctx.strokeRect(8, 8, 114, 114);
+        bctx.strokeRect(130, 8, 118, 114);
+        bctx.strokeRect(8, 130, 114, 118);
+        bctx.strokeRect(130, 130, 118, 118);
+
+        const albedo = new THREE.CanvasTexture(ac);
+        albedo.encoding = THREE.sRGBEncoding;
+        albedo.wrapS = albedo.wrapT = THREE.RepeatWrapping;
+
+        const bump = new THREE.CanvasTexture(bc);
+        bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+
+        return { albedo, bump };
+      }
+
+      function createGlowTexture(c0, c1, c2) {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+        g.addColorStop(0, c0);
+        g.addColorStop(0.35, c1);
+        g.addColorStop(0.75, c2);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      // 공용 PBR 머티리얼 & 글로우 텍스처 캐시
+      const texScout = createHullTextureSet('#334155', '#475569', '#38bdf8');
+      const texStriker = createHullTextureSet('#3f3f46', '#52525b', '#f97316');
+      const texCruiser = createHullTextureSet('#2e1065', '#4c1d95', '#c084fc');
+      const texBoss = createHullTextureSet('#27272a', '#3f3f46', '#e11d48');
+      const texTurret = createHullTextureSet('#1e293b', '#334155', '#22d3ee');
+
+      const matCanopy = new THREE.MeshStandardMaterial({ color: 0x091324, metalness: 0.95, roughness: 0.08 });
+      const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.35 });
+
+      const glowCyan = createGlowTexture('#ffffff', 'rgba(34,211,238,0.85)', 'rgba(6,182,212,0.18)');
+      const glowOrange = createGlowTexture('#ffffff', 'rgba(251,146,60,0.9)', 'rgba(234,88,12,0.2)');
+      const glowGold = createGlowTexture('#ffffff', 'rgba(253,224,71,0.9)', 'rgba(245,158,11,0.2)');
+      const glowPurple = createGlowTexture('#ffffff', 'rgba(192,132,252,0.9)', 'rgba(147,51,234,0.2)');
+      const glowRed = createGlowTexture('#ffffff', 'rgba(244,63,94,0.92)', 'rgba(190,18,60,0.22)');
+
+      function makeGlowSprite(tex, scale) {
+        const mat = new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+        const sp = new THREE.Sprite(mat);
+        sp.scale.set(scale, scale, 1);
+        return sp;
+      }
+
+      /* ======================================================================
+         5. 심우주 성운 & 별빛 스카이박스 (PC / 우주 모드 폴백)
+         ====================================================================== */
+      const spaceBackdrop = new THREE.Group();
+      (function buildSpaceBackdrop() {
+        const geo = new THREE.BufferGeometry();
+        const count = 900;
+        const pos = new Float32Array(count * 3);
+        const col = new Float32Array(count * 3);
+        const pal = [new THREE.Color(0xffffff), new THREE.Color(0x7dd3fc), new THREE.Color(0xfde047), new THREE.Color(0xd8b4fe)];
+        for (let i = 0; i < count; i++) {
+          const r = 65 + Math.random() * 85;
+          const th = Math.random() * Math.PI * 2;
+          const ph = Math.acos(2 * Math.random() - 1);
+          pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+          pos[i * 3 + 1] = r * Math.cos(ph);
+          pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+          const c = pal[Math.floor(Math.random() * pal.length)];
+          col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        spaceBackdrop.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.75, vertexColors: true })));
+
+        // 성운 글로우 구름
+        const nebData = [
+          { p: [45, 22, -75], tex: glowCyan, s: 75 },
+          { p: [-55, -18, -65], tex: glowPurple, s: 85 },
+          { p: [15, -35, 70], tex: glowOrange, s: 70 }
+        ];
+        nebData.forEach(n => {
+          const sp = makeGlowSprite(n.tex, n.s);
+          sp.position.set(...n.p);
+          sp.material.opacity = 0.24;
+          spaceBackdrop.add(sp);
+        });
+        scene.add(spaceBackdrop);
+      })();
+
+      /* ======================================================================
+         6. 1인칭 3D 콕핏 터렛 포신 (반동 + 화염 + 레벨별 외형 업그레이드)
+         ====================================================================== */
+      const turretRig = {
+        group: new THREE.Group(),
+        leftPod: new THREE.Group(),
+        rightPod: new THREE.Group(),
+        recoilL: 0,
+        recoilR: 0,
+        altSide: 1,
+        muzzleL: null,
+        muzzleR: null,
+        flashLight: new THREE.PointLight(0x22d3ee, 0, 6),
+        accentMats: [],
+        extraBarrels: []
+      };
+
+      (function buildCockpitTurrets() {
+        const hullMat = new THREE.MeshStandardMaterial({
+          map: texTurret.albedo, bumpMap: texTurret.bump, bumpScale: 0.03,
+          metalness: 0.85, roughness: 0.26
+        });
+
+        function buildSingleCannon(side) {
+          const pod = new THREE.Group();
+          const accentMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+          turretRig.accentMats.push(accentMat);
+
+          // 주 포신 하우징
+          const housing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.85), hullMat);
+          // 메인 배럴
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.058, 0.95, 10), matDarkMetal);
+          barrel.rotation.x = Math.PI / 2;
+          barrel.position.set(0, 0.03, -0.58);
+          // 에너지 레일 스트립
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.78), accentMat);
+          rail.position.set(side * -0.09, 0.07, -0.42);
+          // 보조 포신 (Lv.3+ 해금)
+          const subBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.72, 8), matDarkMetal);
+          subBarrel.rotation.x = Math.PI / 2;
+          subBarrel.position.set(side * 0.11, -0.03, -0.48);
+          subBarrel.visible = false;
+          turretRig.extraBarrels.push(subBarrel);
+
+          // 총구 화염 글로우
+          const muzzle = makeGlowSprite(glowCyan, 0.52);
+          muzzle.position.set(0, 0.03, -1.08);
+          muzzle.visible = false;
+
+          pod.add(housing, barrel, rail, subBarrel, muzzle);
+          pod.position.set(side * 0.72, -0.54, -0.85);
+          pod.rotation.y = side * 0.08;
+          return { pod, muzzle };
+        }
+
+        const L = buildSingleCannon(-1);
+        const R = buildSingleCannon(1);
+        turretRig.leftPod = L.pod; turretRig.muzzleL = L.muzzle;
+        turretRig.rightPod = R.pod; turretRig.muzzleR = R.muzzle;
+
+        turretRig.flashLight.position.set(0, -0.3, -1.4);
+        turretRig.group.add(L.pod, R.pod, turretRig.flashLight);
+        camera.add(turretRig.group);
+      })();
+
+      function syncTurretVisuals(lv) {
+        const col = WEAPON_TIERS[Math.min(5, lv)].glow;
+        turretRig.accentMats.forEach(m => m.color.setHex(col));
+        turretRig.flashLight.color.setHex(col);
+        turretRig.extraBarrels.forEach(b => { b.visible = lv >= 3; });
+      }
+
+      function triggerTurretRecoil(both) {
+        if (both) {
+          turretRig.recoilL = 0.22;
+          turretRig.recoilR = 0.22;
+          turretRig.muzzleL.visible = true;
+          turretRig.muzzleR.visible = true;
+        } else {
+          turretRig.altSide *= -1;
+          if (turretRig.altSide < 0) {
+            turretRig.recoilL = 0.22;
+            turretRig.muzzleL.visible = true;
+          } else {
+            turretRig.recoilR = 0.22;
+            turretRig.muzzleR.visible = true;
+          }
+        }
+        turretRig.flashLight.intensity = 2.6;
+      }
+
+      /* ======================================================================
+         7. 정교한 4종 다중 파츠 3D 우주선 모델링
+         ====================================================================== */
+      function createSpacecraftModel(tier) {
+        const root = new THREE.Group();
+        const animParts = { engines: [], strobes: [], spinners: [] };
+
+        if (tier === 'interceptor') {
+          // 1) 바이퍼 인터셉터: 날렵한 침형 동체 + 후퇴 델타익 + 윙렛 + 쌍발 엔진 + 항법등
+          const hullMat = new THREE.MeshStandardMaterial({
+            map: texScout.albedo, bumpMap: texScout.bump, bumpScale: 0.04,
+            metalness: 0.84, roughness: 0.26
+          });
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.3, 6), hullMat);
+          nose.rotation.x = Math.PI / 2;
+          nose.position.z = 0.55;
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.38, 1.5), hullMat);
+          body.position.z = -0.5;
+
+          const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), matCanopy);
+          canopy.scale.set(0.85, 0.55, 1.65);
+          canopy.position.set(0, 0.22, 0.05);
+
+          // 좌우 델타 날개 & 윙렛 & 레이저 포드
+          [-1, 1].forEach(s => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.07, 0.95), hullMat);
+            wing.position.set(s * 0.95, -0.02, -0.45);
+            wing.rotation.y = s * -0.32;
+            wing.rotation.z = s * -0.08;
+
+            const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.55), hullMat);
+            winglet.position.set(s * 1.62, 0.14, -0.68);
+            winglet.rotation.z = s * 0.25;
+
+            const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.9, 8), matDarkMetal);
+            pod.rotation.x = Math.PI / 2;
+            pod.position.set(s * 1.55, -0.08, -0.15);
+
+            // 항법등 (좌: 빨강, 우: 초록)
+            const strobe = new THREE.Mesh(
+              new THREE.SphereGeometry(0.07, 6, 6),
+              new THREE.MeshBasicMaterial({ color: s < 0 ? 0xf43f5e : 0x34d399 })
+            );
+            strobe.position.set(s * 1.66, 0.32, -0.7);
+            animParts.strobes.push(strobe);
+
+            // 쌍발 플라즈마 엔진
+            const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.3, 8), matDarkMetal);
+            nozzle.rotation.x = Math.PI / 2;
+            nozzle.position.set(s * 0.24, 0, -1.28);
+
+            const flame = makeGlowSprite(glowCyan, 0.95);
+            flame.position.set(s * 0.24, 0, -1.55);
+            animParts.engines.push(flame);
+
+            root.add(wing, winglet, pod, strobe, nozzle, flame);
+          });
+
+          root.add(nose, body, canopy);
+        } else if (tier === 'striker') {
+          // 2) 스트라이커 강습기: 쌍동선 장갑 동체 + 인테이크 + 미사일 랙 + 이온 스러스터
+          const hullMat = new THREE.MeshStandardMaterial({
+            map: texStriker.albedo, bumpMap: texStriker.bump, bumpScale: 0.05,
+            metalness: 0.8, roughness: 0.32
+          });
+          const conduitMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+          const centerHub = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.52, 1.8), hullMat);
+          const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), matCanopy);
+          canopy.scale.set(1.0, 0.62, 1.5);
+          canopy.position.set(0, 0.32, 0.15);
+
+          [-1, 1].forEach(s => {
+            const boom = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 2.75), hullMat);
+            boom.position.set(s * 0.95, 0, 0.15);
+
+            const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 4), hullMat);
+            noseCone.rotation.x = Math.PI / 2;
+            noseCone.rotation.z = Math.PI / 4;
+            noseCone.position.set(s * 0.95, 0, 1.9);
+
+            const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 1.9), conduitMat);
+            strip.position.set(s * 1.24, 0.06, 0.1);
+
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.85), hullMat);
+            fin.position.set(s * 1.55, 0.12, -0.45);
+            fin.rotation.z = s * 0.32;
+
+            const rack = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.75, 8), matDarkMetal);
+            rack.rotation.x = Math.PI / 2;
+            rack.position.set(s * 1.45, -0.22, 0.1);
+
+            const flame = makeGlowSprite(glowOrange, 1.3);
+            flame.position.set(s * 0.95, 0, -1.42);
+            animParts.engines.push(flame);
+
+            root.add(boom, noseCone, strip, fin, rack, flame);
+          });
+
+          root.add(centerHub, canopy);
+        } else if (tier === 'cruiser') {
+          // 3) 헤비 크루저 프리깃: 다층 장갑 선체 + 함교 + 회전 레이더 접시 + 쿼드 엔진
+          const hullMat = new THREE.MeshStandardMaterial({
+            map: texCruiser.albedo, bumpMap: texCruiser.bump, bumpScale: 0.06,
+            metalness: 0.82, roughness: 0.28
+          });
+          const mainHull = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.95, 3.9), hullMat);
+          const prow = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.5, 4), hullMat);
+          prow.rotation.x = Math.PI / 2;
+          prow.rotation.z = Math.PI / 4;
+          prow.position.z = 2.65;
+
+          const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.7, 1.45), hullMat);
+          bridge.position.set(0, 0.78, -0.4);
+          const bridgeGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.3), matCanopy);
+          bridgeGlass.position.set(0, 0.86, 0.34);
+
+          // 회전 센서 접시
+          const dish = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 6, 16), new THREE.MeshBasicMaterial({ color: 0xc084fc }));
+          dish.rotation.x = Math.PI / 2;
+          dish.position.set(0, 1.32, -0.4);
+          animParts.spinners.push(dish);
+
+          // 좌우 장갑 리브 & 원자로 벤트 & 쿼드 엔진
+          [-1, 1].forEach(s => {
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.7, 2.5), hullMat);
+            rib.position.set(s * 1.25, -0.05, -0.1);
+            const vent = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 1.6), new THREE.MeshBasicMaterial({ color: 0xe879f9 }));
+            vent.position.set(s * 1.49, 0.0, -0.1);
+            root.add(rib, vent);
+
+            [-0.25, 0.25].forEach(ey => {
+              const fl = makeGlowSprite(glowPurple, 1.25);
+              fl.position.set(s * 0.65, ey, -2.15);
+              animParts.engines.push(fl);
+              root.add(fl);
+            });
+          });
+
+          root.add(mainHull, prow, bridge, bridgeGlass, dish);
+        } else {
+          // 4) 드레드노트 보스 전함: 초대형 계층 장갑 + 크림슨 에너지 도관 + 회전 쉴드 링 + 다중 엔진
+          const hullMat = new THREE.MeshStandardMaterial({
+            map: texBoss.albedo, bumpMap: texBoss.bump, bumpScale: 0.08,
+            metalness: 0.86, roughness: 0.24
+          });
+          const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+
+          const coreHull = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.35, 5.4), hullMat);
+          const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 3.2), hullMat);
+          upperDeck.position.set(0, 1.0, -0.35);
+
+          // 회전 에너지 쉴드 링
+          const shieldRing = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.14, 8, 28), redGlowMat);
+          shieldRing.position.set(0, 0.1, 1.4);
+          animParts.spinners.push(shieldRing);
+
+          [-1, 1].forEach(s => {
+            const nacelle = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 4.4), hullMat);
+            nacelle.position.set(s * 2.45, -0.1, 0.3);
+            const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.2, 10), matDarkMetal);
+            cannon.rotation.x = Math.PI / 2;
+            cannon.position.set(s * 2.45, 0.05, 3.1);
+            const conduit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 4.0), redGlowMat);
+            conduit.position.set(s * 3.02, 0.0, 0.3);
+
+            const fl1 = makeGlowSprite(glowRed, 2.1);
+            fl1.position.set(s * 2.45, -0.1, -2.25);
+            const fl2 = makeGlowSprite(glowOrange, 1.7);
+            fl2.position.set(s * 0.9, 0, -2.95);
+            animParts.engines.push(fl1, fl2);
+
+            root.add(nacelle, cannon, conduit, fl1, fl2);
+          });
+
+          root.add(coreHull, upperDeck, shieldRing);
+        }
+
+        root.userData.animParts = animParts;
+        return root;
+      }
+
+      /* ======================================================================
+         8. 양자 자이로 코어 (구구단 레벨업 아이템)
+         ====================================================================== */
+      function createQuantumCoreMesh() {
+        const group = new THREE.Group();
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.75,
+          metalness: 0.9, roughness: 0.14
+        });
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.92, roughness: 0.18 });
+
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), goldMat);
+        const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.065, 8, 28), ringMat);
+        const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.055, 8, 28), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+        const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.045, 8, 28), ringMat);
+        r2.rotation.x = Math.PI / 2;
+        r3.rotation.y = Math.PI / 2;
+
+        const halo = makeGlowSprite(glowGold, 4.4);
+        halo.material.opacity = 0.75;
+
+        group.add(crystal, r1, r2, r3, halo);
+        group.userData = { crystal, r1, r2, r3, halo };
+        return group;
+      }
+
+      /* ======================================================================
+         9. 자이로센서 + PC 드래그 시점 제어
+         ====================================================================== */
+      const lookCtrl = {
+        yaw: 0, pitch: 0,
+        gyroQuat: new THREE.Quaternion(),
+        yawOffsetQuat: new THREE.Quaternion(),
+        rawEuler: new THREE.Euler(),
+        dragging: false, lastX: 0, lastY: 0,
+        needsInitialRecenter: true
+      };
+      const zee = new THREE.Vector3(0, 0, 1);
+      const q0 = new THREE.Quaternion();
+      const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+
+      function onDeviceOrientation(e) {
+        if (e.alpha === null || e.beta === null || e.gamma === null) return;
+        state.hasGyro = true;
+        const a = THREE.MathUtils.degToRad(e.alpha);
+        const b = THREE.MathUtils.degToRad(e.beta);
+        const g = THREE.MathUtils.degToRad(e.gamma);
+        const o = THREE.MathUtils.degToRad(
+          (window.screen && window.screen.orientation ? window.screen.orientation.angle : window.orientation) || 0
+        );
+        lookCtrl.rawEuler.set(b, a, -g, 'YXZ');
+        lookCtrl.gyroQuat.setFromEuler(lookCtrl.rawEuler).multiply(q1).multiply(q0.setFromAxisAngle(zee, -o));
+        if (lookCtrl.needsInitialRecenter) {
+          recenterView();
+          lookCtrl.needsInitialRecenter = false;
+        }
+      }
+
+      function recenterView() {
+        if (state.hasGyro) {
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(lookCtrl.gyroQuat);
+          lookCtrl.yawOffsetQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(fwd.x, -fwd.z));
+        } else {
+          lookCtrl.yaw = 0; lookCtrl.pitch = 0;
+        }
+      }
+
+      function updateCameraOrientation() {
+        if (state.hasGyro) {
+          camera.quaternion.copy(lookCtrl.yawOffsetQuat).multiply(lookCtrl.gyroQuat);
+        } else {
+          camera.rotation.order = 'YXZ';
+          camera.rotation.y = lookCtrl.yaw;
+          camera.rotation.x = lookCtrl.pitch;
+          camera.rotation.z = 0;
+        }
+      }
+
+      let tapStart = null;
+      webglCanvas.addEventListener('pointerdown', (e) => {
+        if (state.phase !== 'PLAYING') return;
+        lookCtrl.dragging = true;
+        lookCtrl.lastX = e.clientX; lookCtrl.lastY = e.clientY;
+        tapStart = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!lookCtrl.dragging || state.phase !== 'PLAYING') return;
+        const dx = e.clientX - lookCtrl.lastX;
+        const dy = e.clientY - lookCtrl.lastY;
+        lookCtrl.lastX = e.clientX; lookCtrl.lastY = e.clientY;
+        if (!state.hasGyro) {
+          lookCtrl.yaw -= dx * 0.0042;
+          lookCtrl.pitch = Math.max(-1.15, Math.min(1.15, lookCtrl.pitch - dy * 0.0042));
+        }
+      });
+      window.addEventListener('pointerup', (e) => {
+        if (lookCtrl.dragging && tapStart && state.phase === 'PLAYING') {
+          if (Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 14) fireWeapon();
+        }
+        lookCtrl.dragging = false; tapStart = null;
+      });
+
+      /* ======================================================================
+         10. 엔티티 관리 (적기, 코어, 투사체, 폭발 파편)
+         ====================================================================== */
+      const enemies = [];
+      const cores = [];
+      const projectiles = [];
+      const particles = [];
+      const shockwaves = [];
+      let entityUid = 1;
+
+      function getSpawnPos(minD, maxD) {
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        const baseYaw = Math.atan2(fwd.x, -fwd.z);
+        const spread = state.wave === 1 ? Math.PI * 0.72 : (state.wave === 2 ? Math.PI * 1.25 : Math.PI * 2);
+        const yaw = baseYaw + (Math.random() - 0.5) * spread;
+        const pitch = (Math.random() - 0.35) * 0.65;
+        const d = minD + Math.random() * (maxD - minD);
+        return new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, -Math.cos(yaw) * Math.cos(pitch) * d);
+      }
+
+      function spawnEnemy(forcedTier) {
+        const w = state.wave;
+        let tier = forcedTier;
+        if (!tier) {
+          const r = Math.random();
+          if (w >= 3 && r < 0.28) tier = 'cruiser';
+          else if (w >= 2 && r < 0.62) tier = 'striker';
+          else tier = 'interceptor';
+        }
+
+        const spec = {
+          interceptor: { name: '바이퍼 인터셉터', hp: 2.2 + w * 0.4, speed: 5.5 + w * 0.22, radius: 1.65, score: 120, dmg: 12, color: '#38bdf8' },
+          striker:     { name: '스트라이커 강습기', hp: 4.8 + w * 0.8, speed: 4.4 + w * 0.18, radius: 2.05, score: 250, dmg: 18, color: '#fb923c' },
+          cruiser:     { name: '헤비 크루저', hp: 10 + w * 1.5, speed: 3.1 + w * 0.14, radius: 2.7, score: 500, dmg: 26, color: '#c084fc' },
+          boss:        { name: '드레드노트 보스', hp: 26 + w * 3.5, speed: 2.1, radius: 3.8, score: 1500, dmg: 40, color: '#f43f5e' }
+        }[tier];
+
+        const mesh = createSpacecraftModel(tier);
+        mesh.position.copy(getSpawnPos(32, 46));
+        mesh.lookAt(0, 0, 0);
+        scene.add(mesh);
+
+        enemies.push({
+          id: entityUid++,
+          tier, name: spec.name, mesh,
+          hp: spec.hp, maxHp: spec.hp,
+          speed: spec.speed, radius: spec.radius,
+          score: spec.score, dmg: spec.dmg, radarColor: spec.color,
+          phase: Math.random() * Math.PI * 2,
+          bankAngle: 0, smokeTimer: 0
+        });
+      }
+
+      function spawnQuantumCore() {
+        if (cores.length >= 2) return;
+        const mesh = createQuantumCoreMesh();
+        mesh.position.copy(getSpawnPos(21, 31));
+        scene.add(mesh);
+        cores.push({ id: entityUid++, mesh, radius: 2.0, life: 17.0, phase: Math.random() * Math.PI * 2 });
+      }
+
+      /* ======================================================================
+         11. 무기 발사 (5단계 화려한 화력 + 유도 미사일)
+         ====================================================================== */
+      function getAimLock(maxAngle) {
+        const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+        let best = null, type = null, bestAng = maxAngle;
+        for (const c of cores) {
+          const ang = Math.acos(Math.min(1, Math.max(-1, camDir.dot(c.mesh.position.clone().normalize()))));
+          if (ang < bestAng) { bestAng = ang; best = c; type = 'core'; }
+        }
+        for (const e of enemies) {
+          const ang = Math.acos(Math.min(1, Math.max(-1, camDir.dot(e.mesh.position.clone().normalize()))));
+          if (ang < bestAng) { bestAng = ang; best = e; type = 'enemy'; }
+        }
+        return { target: best, type };
+      }
+
+      function spawnBolt(localOff, dir, colorHex, glowTex, speed, dmg, homingTarget, scale) {
+        const geo = homingTarget
+          ? new THREE.ConeGeometry(0.16 * scale, 0.95 * scale, 6)
+          : new THREE.CylinderGeometry(0.07 * scale, 0.1 * scale, 1.55 * scale, 6);
+        geo.rotateX(Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        const glow = makeGlowSprite(glowTex, 0.95 * scale);
+        mesh.add(glow);
+
+        const worldOff = localOff.clone().applyQuaternion(camera.quaternion);
+        mesh.position.copy(worldOff);
+        mesh.lookAt(worldOff.clone().add(dir));
+        scene.add(mesh);
+
+        projectiles.push({
+          mesh, vel: dir.clone().normalize().multiplyScalar(speed),
+          speed, dmg, homingTarget: homingTarget || null,
+          colorHex, life: 2.3, trailT: 0
+        });
+      }
+
+      function fireWeapon() {
+        if (state.phase !== 'PLAYING' || state.fireCooldown > 0) return;
+        const lv = state.weaponLevel;
+        const w = WEAPON_TIERS[Math.min(5, lv)];
+        const rateMul = state.overdriveTimer > 0 ? 0.65 : 1.0;
+        state.fireCooldown = w.fireRate * rateMul;
+        SFX.playWeapon(lv);
+        triggerTurretRecoil(lv >= 2);
+
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+        const lock = getAimLock(0.2);
+        const aimDir = lock.target ? lock.target.mesh.position.clone().normalize() : fwd;
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+
+        if (lv === 1) {
+          const sx = turretRig.altSide * 0.68;
+          spawnBolt(new THREE.Vector3(sx, -0.46, -1.2), aimDir, 0x22d3ee, glowCyan, 62, w.dmg, null, 1.0);
+        } else if (lv === 2) {
+          spawnBolt(new THREE.Vector3(-0.68, -0.46, -1.2), aimDir, 0x34d399, glowCyan, 65, w.dmg, null, 1.15);
+          spawnBolt(new THREE.Vector3(0.68, -0.46, -1.2), aimDir, 0x34d399, glowCyan, 65, w.dmg, null, 1.15);
+        } else if (lv === 3) {
+          spawnBolt(new THREE.Vector3(0, -0.44, -1.2), aimDir, 0xfbbf24, glowGold, 66, w.dmg, null, 1.3);
+          spawnBolt(new THREE.Vector3(-0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, -0.055).normalize(), 0xf97316, glowOrange, 66, w.dmg, null, 1.15);
+          spawnBolt(new THREE.Vector3(0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, 0.055).normalize(), 0xf97316, glowOrange, 66, w.dmg, null, 1.15);
+        } else if (lv === 4) {
+          const near = enemies.slice().sort((a, b) => a.mesh.position.lengthSq() - b.mesh.position.lengthSq());
+          const offs = [[-0.8, -0.35], [-0.45, -0.55], [0.45, -0.55], [0.8, -0.35]];
+          offs.forEach(([ox, oy], i) => {
+            const tgt = lock.type === 'core' ? null : (near[i % Math.max(1, near.length)] || null);
+            spawnBolt(new THREE.Vector3(ox, oy, -1.1), aimDir, 0xc084fc, glowPurple, 52, w.dmg, tgt, 1.25);
+          });
+        } else {
+          // LV.5 하이퍼 노바 오버드라이브
+          const near = enemies.slice().sort((a, b) => a.mesh.position.lengthSq() - b.mesh.position.lengthSq());
+          spawnBolt(new THREE.Vector3(0, -0.42, -1.25), aimDir, 0xfde047, glowGold, 72, w.dmg * 1.4, null, 1.75);
+          const offs = [[-0.85, -0.38], [-0.52, -0.54], [0.52, -0.54], [0.85, -0.38]];
+          offs.forEach(([ox, oy], i) => {
+            const tgt = lock.type === 'core' ? null : (near[i % Math.max(1, near.length)] || null);
+            spawnBolt(new THREE.Vector3(ox, oy, -1.1), aimDir, i % 2 === 0 ? 0xc084fc : 0xfde047, i % 2 === 0 ? glowPurple : glowGold, 56, w.dmg, tgt, 1.3);
+          });
+        }
+      }
+
+      /* ======================================================================
+         12. 다단계 폭발 VFX, 파편, 데미지 팝업
+         ====================================================================== */
+      function spawnExplosion(pos, colorHex, big) {
+        // 1) 코어 플래시
+        const flash = makeGlowSprite(big ? glowOrange : glowGold, big ? 7.5 : 3.8);
+        flash.position.copy(pos);
+        scene.add(flash);
+        particles.push({ mesh: flash, vel: new THREE.Vector3(), rotVel: null, life: 0.24, maxLife: 0.24, isSprite: true });
+
+        // 2) 확장 3D 충격파 링
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.4, 0.75, 28),
+          new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+        );
+        ring.position.copy(pos);
+        ring.lookAt(camera.position);
+        scene.add(ring);
+        shockwaves.push({ mesh: ring, life: 0.45, maxLife: 0.45, maxScale: big ? 11 : 5.2 });
+
+        // 3) 회전하는 3D 금속 장갑 파편 + 불꽃 스파크
+        const count = big ? 34 : 16;
+        for (let i = 0; i < count; i++) {
+          const isShard = i < count * 0.45;
+          const m = new THREE.Mesh(
+            isShard ? new THREE.BoxGeometry(0.38, 0.08, 0.28) : new THREE.OctahedronGeometry(0.16, 0),
+            isShard ? matDarkMetal : new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : colorHex, transparent: true })
+          );
+          m.position.copy(pos);
+          const vel = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+            .normalize().multiplyScalar((big ? 11 : 6.5) + Math.random() * 9);
+          const rotVel = new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8);
+          scene.add(m);
+          particles.push({ mesh: m, vel, rotVel, life: 0.55 + Math.random() * 0.4, maxLife: 0.95, isSprite: false });
+        }
+      }
+
+      function spawnDamagePopup(worldPos, text, color) {
+        const v = worldPos.clone().project(camera);
+        if (v.z > 1) return;
+        const el = document.createElement('div');
+        el.className = 'dmg-popup';
+        el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+        el.style.color = color;
+        el.textContent = text;
+        popupLayer.appendChild(el);
+        setTimeout(() => el.remove(), 730);
+      }
+
+      let bannerTimer = null;
+      function showBanner(msg) {
+        eventBanner.textContent = msg;
+        eventBanner.classList.add('show');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => eventBanner.classList.remove('show'), 1650);
+      }
+
+      /* ======================================================================
+         13. 구구단 전술 업그레이드 터미널
+         ====================================================================== */
+      function openQuizTerminal() {
+        state.phase = 'QUIZ';
+        state.isFiring = false;
+        btnFire.classList.remove('firing');
+        SFX.playChime([660, 880, 1320]);
+
+        const isMax = state.weaponLevel >= 5;
+        quizState.needed = isMax ? 3 : state.weaponLevel; // Lv1->2:1, Lv2->3:2, Lv3->4:3, Lv4->5:4
+        quizState.solved = 0;
+        quizState.locked = false;
+
+        quizSubTitle.textContent = isMax
+          ? '최고 등급! 3문제 정답 시 실드 100% 회복 + 오버드라이브!'
+          : `${WEAPON_TIERS[state.weaponLevel + 1].name} 해금까지 ${quizState.needed}문제!`;
+        quizFeedback.textContent = '';
+        quizModal.classList.remove('hidden');
+        renderQuestion();
+      }
+
+      function renderQuestion() {
+        quizDots.innerHTML = '';
+        for (let i = 0; i < quizState.needed; i++) {
+          const d = document.createElement('div');
+          d.className = 'q-dot' + (i < quizState.solved ? ' done' : (i === quizState.solved ? ' current' : ''));
+          quizDots.appendChild(d);
+        }
+
+        const a = 2 + Math.floor(Math.random() * 8);
+        const b = 2 + Math.floor(Math.random() * 8);
+        const ans = a * b;
+        quizState.answer = ans;
+        quizEq.textContent = `${a} × ${b} = ?`;
+
+        const set = new Set([ans]);
+        const near = [a * (b + 1), a * Math.max(1, b - 1), (a + 1) * b, Math.max(1, a - 1) * b, ans + 2, ans - 2, ans + 10, Math.max(2, ans - 10)];
+        while (set.size < 4) {
+          const pick = near[Math.floor(Math.random() * near.length)];
+          if (pick > 0 && pick !== ans) set.add(pick);
+          else set.add(Math.max(2, ans + Math.floor(Math.random() * 14) - 7));
+        }
+
+        quizChoices.innerHTML = '';
+        Array.from(set).sort(() => Math.random() - 0.5).forEach(num => {
+          const btn = document.createElement('button');
+          btn.className = 'quiz-btn';
+          btn.type = 'button';
+          btn.textContent = String(num);
+          btn.addEventListener('click', () => handleAnswer(num, btn));
+          quizChoices.appendChild(btn);
+        });
+      }
+
+      function handleAnswer(num, btn) {
+        if (quizState.locked) return;
+        quizState.locked = true;
+
+        if (num === quizState.answer) {
+          btn.classList.add('correct');
+          SFX.playChime([523.25, 783.99]);
+          quizState.solved++;
+          state.solvedCount++;
+          quizFeedback.style.color = '#34d399';
+          quizFeedback.textContent = '정답입니다! ⚡';
+
+          if (quizState.solved >= quizState.needed) {
+            setTimeout(() => {
+              if (state.weaponLevel < 5) {
+                state.weaponLevel++;
+                state.shield = Math.min(state.maxShield, state.shield + 30);
+                syncTurretVisuals(state.weaponLevel);
+                showBanner(`🔥 LEVEL UP! ${WEAPON_TIERS[state.weaponLevel].name}`);
+              } else {
+                state.shield = state.maxShield;
+                state.overdriveTimer = 10.0;
+                showBanner('⚡ 실드 완전 회복 + 하이퍼 오버드라이브!');
+              }
+              state.score += 350;
+              updateHUD();
+              quizModal.classList.add('hidden');
+              state.phase = 'PLAYING';
+              SFX.playChime([523.25, 659.25, 783.99, 1046.5, 1318.5]);
+            }, 480);
+          } else {
+            setTimeout(() => {
+              quizState.locked = false;
+              quizFeedback.textContent = '';
+              renderQuestion();
+            }, 420);
+          }
+        } else {
+          btn.classList.add('wrong');
+          SFX.playWrong();
+          quizCard.classList.remove('wrong-shake');
+          void quizCard.offsetWidth;
+          quizCard.classList.add('wrong-shake');
+          quizFeedback.style.color = '#fda4af';
+          quizFeedback.textContent = `오답! 정답은 ${quizState.answer} 입니다.`;
+          setTimeout(() => {
+            quizModal.classList.add('hidden');
+            state.phase = 'PLAYING';
+          }, 1150);
+        }
+      }
+
+      /* ======================================================================
+         14. HUD, 360도 전술 레이더, 화면 외곽 위협 화살표
+         ====================================================================== */
+      function updateHUD() {
+        const pct = Math.max(0, Math.round((state.shield / state.maxShield) * 100));
+        shieldFill.style.width = `${pct}%`;
+        shieldFill.classList.toggle('low', pct <= 30);
+        shieldPctText.textContent = `${pct}%`;
+        waveText.textContent = String(state.wave);
+        scoreText.textContent = String(state.score);
+
+        const w = WEAPON_TIERS[Math.min(5, state.weaponLevel)];
+        weaponBadge.textContent = state.overdriveTimer > 0 ? `${w.name} ⚡` : w.name;
+        weaponBadge.className = 'weapon-tier-badge ' + w.cls;
+      }
+
+      function drawRadar(nowSec) {
+        const w = radarCanvas.width, h = radarCanvas.height;
+        const cx = w / 2, cy = h / 2, maxR = cx - 6;
+        radarCtx.clearRect(0, 0, w, h);
+
+        radarCtx.strokeStyle = 'rgba(34, 211, 238, 0.24)';
+        radarCtx.lineWidth = 1;
+        [0.35, 0.68, 1].forEach(f => {
+          radarCtx.beginPath(); radarCtx.arc(cx, cy, maxR * f, 0, Math.PI * 2); radarCtx.stroke();
+        });
+
+        // 회전 스윕 라인
+        const sweep = (nowSec * 2.2) % (Math.PI * 2);
+        radarCtx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+        radarCtx.beginPath();
+        radarCtx.moveTo(cx, cy);
+        radarCtx.lineTo(cx + Math.cos(sweep) * maxR, cy + Math.sin(sweep) * maxR);
+        radarCtx.stroke();
+
+        // 정면 시야 콘
+        radarCtx.fillStyle = 'rgba(34, 211, 238, 0.14)';
+        radarCtx.beginPath();
+        radarCtx.moveTo(cx, cy);
+        radarCtx.arc(cx, cy, maxR, -Math.PI / 2 - 0.52, -Math.PI / 2 + 0.52);
+        radarCtx.closePath();
+        radarCtx.fill();
+
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+        const camYaw = Math.atan2(fwd.x, -fwd.z);
+
+        enemies.forEach(e => {
+          const dist = Math.hypot(e.mesh.position.x, e.mesh.position.z);
+          const rel = Math.atan2(e.mesh.position.x, -e.mesh.position.z) - camYaw;
+          const r = Math.min(maxR - 3, (dist / 46) * maxR);
+          radarCtx.fillStyle = e.radarColor;
+          radarCtx.beginPath();
+          radarCtx.arc(cx + Math.sin(rel) * r, cy - Math.cos(rel) * r, e.tier === 'boss' ? 4.8 : 3, 0, Math.PI * 2);
+          radarCtx.fill();
+        });
+
+        cores.forEach(c => {
+          const dist = Math.hypot(c.mesh.position.x, c.mesh.position.z);
+          const rel = Math.atan2(c.mesh.position.x, -c.mesh.position.z) - camYaw;
+          const r = Math.min(maxR - 4, (dist / 46) * maxR);
+          radarCtx.fillStyle = '#fde047';
+          radarCtx.beginPath();
+          radarCtx.arc(cx + Math.sin(rel) * r, cy - Math.cos(rel) * r, 3.8 + Math.sin(nowSec * 8) * 1.1, 0, Math.PI * 2);
+          radarCtx.fill();
+        });
+
+        radarCtx.fillStyle = '#ffffff';
+        radarCtx.beginPath(); radarCtx.arc(cx, cy, 2.8, 0, Math.PI * 2); radarCtx.fill();
+      }
+
+      function updateOffscreenArrows() {
+        edgeIndicators.innerHTML = '';
+        const W = window.innerWidth, H = window.innerHeight;
+        const pad = 28;
+        const targets = [
+          ...cores.map(c => ({ pos: c.mesh.position, isCore: true })),
+          ...enemies.slice(0, 5).map(e => ({ pos: e.mesh.position, isCore: false }))
+        ];
+
+        targets.forEach(t => {
+          const p = t.pos.clone().project(camera);
+          const inFront = p.z < 1;
+          const onScreen = inFront && Math.abs(p.x) < 0.92 && Math.abs(p.y) < 0.92;
+          if (onScreen) return;
+
+          let sx = p.x, sy = p.y;
+          if (!inFront) { sx = -sx; sy = -sy; }
+          const ang = Math.atan2(sy, sx);
+          const ex = W / 2 + Math.cos(ang) * (W / 2 - pad);
+          const ey = H / 2 - Math.sin(ang) * (H / 2 - pad);
+
+          const arrow = document.createElement('div');
+          arrow.className = 'edge-arrow' + (t.isCore ? ' core' : '');
+          arrow.style.left = `${Math.max(pad, Math.min(W - pad, ex)) - 8}px`;
+          arrow.style.top = `${Math.max(pad, Math.min(H - pad, ey)) - 8}px`;
+          arrow.style.transform = `rotate(${Math.PI / 2 - ang}rad)`;
+          edgeIndicators.appendChild(arrow);
+        });
+      }
+
+      /* ======================================================================
+         15. 메인 렌더링 & 게임 루프
+         ====================================================================== */
+      let lastTime = performance.now();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        const nowSec = now * 0.001;
+        lastTime = now;
+
+        updateCameraOrientation();
+        spaceBackdrop.visible = !state.useARCamera;
+
+        // 1인칭 터렛 반동 복원 & 총구 화염 감쇠
+        turretRig.recoilL = Math.max(0, turretRig.recoilL - dt * 1.4);
+        turretRig.recoilR = Math.max(0, turretRig.recoilR - dt * 1.4);
+        turretRig.leftPod.position.z = -0.85 + turretRig.recoilL;
+        turretRig.rightPod.position.z = -0.85 + turretRig.recoilR;
+        if (turretRig.recoilL < 0.14) turretRig.muzzleL.visible = false;
+        if (turretRig.recoilR < 0.14) turretRig.muzzleR.visible = false;
+        if (turretRig.flashLight.intensity > 0) {
+          turretRig.flashLight.intensity = Math.max(0, turretRig.flashLight.intensity - dt * 28);
+        }
+
+        if (state.phase === 'PLAYING') {
+          state.elapsed += dt;
+          if (state.overdriveTimer > 0) {
+            state.overdriveTimer = Math.max(0, state.overdriveTimer - dt);
+            if (state.overdriveTimer === 0) updateHUD();
+          }
+
+          // 웨이브 상승 & 보스 등장
+          const newWave = 1 + Math.floor(state.elapsed / 24);
+          if (newWave > state.wave) {
+            state.wave = newWave;
+            updateHUD();
+            if (state.wave % 3 === 0 && state.bossSpawnedWave !== state.wave) {
+              state.bossSpawnedWave = state.wave;
+              spawnEnemy('boss');
+              showBanner(`⚠️ 경고! 드레드노트 보스 출현!`);
+            } else {
+              showBanner(`⚠️ WAVE ${state.wave} 접근 중!`);
+            }
+          }
+
+          // 연사
+          if (state.fireCooldown > 0) state.fireCooldown -= dt;
+          if (state.isFiring && state.fireCooldown <= 0) fireWeapon();
+
+          // 적기 & 코어 스폰
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0 && enemies.length < 9 + state.wave) {
+            spawnEnemy();
+            state.spawnTimer = Math.max(0.8, 2.3 - state.wave * 0.16);
+          }
+          state.coreTimer -= dt;
+          if (state.coreTimer <= 0) {
+            spawnQuantumCore();
+            state.coreTimer = 11 + Math.random() * 4;
+          }
+
+          // 스마트 조준점 락온 & 곡선 HP 아크 업데이트
+          const lock = getAimLock(0.18);
+          smartReticle.classList.toggle('locked-enemy', lock.type === 'enemy');
+          smartReticle.classList.toggle('locked-core', lock.type === 'core');
+
+          if (lock.target) {
+            if (state.lastLockedId !== lock.target.id) {
+              state.lastLockedId = lock.target.id;
+              SFX.playLockBeep();
+            }
+            if (lock.type === 'core') {
+              reticleTargetTag.textContent = '⚡ 양자 자이로 코어 (구구단)';
+              retHpTrack.setAttribute('opacity', '0');
+              retHpArc.setAttribute('opacity', '0');
+            } else {
+              const e = lock.target;
+              reticleTargetTag.textContent = `${e.name}`;
+              const ratio = Math.max(0, e.hp / e.maxHp);
+              retHpTrack.setAttribute('opacity', '0.9');
+              retHpArc.setAttribute('opacity', '1');
+              retHpArc.setAttribute('stroke-dasharray', `${110 * ratio} 314`);
+              retHpArc.setAttribute('stroke', ratio < 0.35 ? '#f43f5e' : '#34d399');
+            }
+          } else {
+            state.lastLockedId = null;
+            retHpTrack.setAttribute('opacity', '0');
+            retHpArc.setAttribute('opacity', '0');
+          }
+
+          // 적기 비행 역학 (뱅크/롤, 엔진 펄스, 보스 피격 연기)
+          for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            const toP = new THREE.Vector3(0, 0, 0).sub(e.mesh.position);
+            if (toP.length() < 2.6) {
+              scene.remove(e.mesh);
+              enemies.splice(i, 1);
+              applyPlayerDamage(e.dmg);
+              continue;
+            }
+            toP.normalize();
+            e.mesh.position.addScaledVector(toP, e.speed * dt);
+            e.phase += dt * 2.4;
+
+            // 좌우 기동 및 뱅크 회전
+            const weave = Math.sin(e.phase) * (e.tier === 'interceptor' ? 2.2 : (e.tier === 'striker' ? 1.4 : 0.4));
+            const sideVec = new THREE.Vector3(-toP.z, 0, toP.x).normalize();
+            e.mesh.position.addScaledVector(sideVec, weave * dt);
+            e.mesh.lookAt(0, 0, 0);
+            e.mesh.rotateZ(Math.cos(e.phase) * (e.tier === 'interceptor' ? 0.42 : 0.2));
+
+            // 엔진 글로우 펄스 & 센서 회전
+            const ap = e.mesh.userData.animParts;
+            if (ap) {
+              ap.engines.forEach(fl => {
+                const s = (e.tier === 'boss' ? 1.85 : 1.05) + Math.sin(nowSec * 24 + e.phase) * 0.18;
+                fl.scale.set(s, s, 1);
+              });
+              ap.spinners.forEach(sp => { sp.rotation.z += dt * 2.2; });
+              ap.strobes.forEach(st => { st.visible = Math.sin(nowSec * 10 + e.phase) > 0; });
+            }
+
+            // 보스 50% 이하 손상 스파크
+            if (e.tier === 'boss' && e.hp < e.maxHp * 0.5) {
+              e.smokeTimer -= dt;
+              if (e.smokeTimer <= 0) {
+                e.smokeTimer = 0.14;
+                const sp = makeGlowSprite(glowOrange, 1.3);
+                sp.position.copy(e.mesh.position).add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random(), (Math.random() - 0.5) * 2));
+                scene.add(sp);
+                particles.push({ mesh: sp, vel: new THREE.Vector3(0, 1.5, 0), rotVel: null, life: 0.35, maxLife: 0.35, isSprite: true });
+              }
+            }
+          }
+
+          // 양자 자이로 코어 회전
+          for (let i = cores.length - 1; i >= 0; i--) {
+            const c = cores[i];
+            c.life -= dt;
+            c.phase += dt * 2.4;
+            c.mesh.position.y += Math.sin(c.phase) * dt * 0.65;
+            const u = c.mesh.userData;
+            u.crystal.rotation.y += dt * 2.2;
+            u.r1.rotation.x += dt * 2.5;
+            u.r2.rotation.y -= dt * 2.8;
+            u.r3.rotation.z += dt * 2.1;
+            const hs = 4.2 + Math.sin(nowSec * 6) * 0.5;
+            u.halo.scale.set(hs, hs, 1);
+            if (c.life <= 0) {
+              scene.remove(c.mesh);
+              cores.splice(i, 1);
+            }
+          }
+
+          // 투사체 업데이트 & 충돌
+          for (let i = projectiles.length - 1; i >= 0; i--) {
+            const p = projectiles[i];
+            p.life -= dt;
+            if (p.life <= 0) { scene.remove(p.mesh); projectiles.splice(i, 1); continue; }
+
+            if (p.homingTarget && enemies.includes(p.homingTarget)) {
+              const des = p.homingTarget.mesh.position.clone().sub(p.mesh.position).normalize().multiplyScalar(p.speed);
+              p.vel.lerp(des, dt * 6.8);
+              p.mesh.lookAt(p.mesh.position.clone().add(p.vel));
+            }
+            p.mesh.position.addScaledVector(p.vel, dt);
+
+            if (p.homingTarget) {
+              p.trailT -= dt;
+              if (p.trailT <= 0) {
+                p.trailT = 0.032;
+                const dot = makeGlowSprite(glowPurple, 0.55);
+                dot.position.copy(p.mesh.position);
+                scene.add(dot);
+                particles.push({ mesh: dot, vel: new THREE.Vector3(), rotVel: null, life: 0.2, maxLife: 0.2, isSprite: true });
+              }
+            }
+
+            // 코어 명중
+            let hit = false;
+            for (let ci = cores.length - 1; ci >= 0; ci--) {
+              const c = cores[ci];
+              if (p.mesh.position.distanceTo(c.mesh.position) < c.radius) {
+                spawnExplosion(c.mesh.position, 0xfde047, false);
+                scene.remove(c.mesh); cores.splice(ci, 1);
+                scene.remove(p.mesh); projectiles.splice(i, 1);
+                hit = true;
+                openQuizTerminal();
+                break;
+              }
+            }
+            if (hit) break;
+
+            // 적기 명중
+            for (let ei = enemies.length - 1; ei >= 0; ei--) {
+              const e = enemies[ei];
+              if (p.mesh.position.distanceTo(e.mesh.position) < e.radius) {
+                e.hp -= p.dmg;
+                SFX.playMetalHit();
+                spawnExplosion(p.mesh.position, p.colorHex, false);
+                spawnDamagePopup(p.mesh.position, `-${Math.round(p.dmg * 10)}`, '#e0f2fe');
+                scene.remove(p.mesh); projectiles.splice(i, 1);
+
+                if (e.hp <= 0) {
+                  const big = e.tier === 'cruiser' || e.tier === 'boss';
+                  spawnExplosion(e.mesh.position, new THREE.Color(e.radarColor).getHex(), big);
+                  SFX.playExplosion(big);
+                  spawnDamagePopup(e.mesh.position, `+${e.score}`, '#fde047');
+                  state.score += e.score;
+                  state.kills++;
+                  updateHUD();
+                  scene.remove(e.mesh);
+                  enemies.splice(ei, 1);
+                }
+                break;
+              }
+            }
+          }
+
+          drawRadar(nowSec);
+          updateOffscreenArrows();
+        }
+
+        // 파티클 & 충격파 업데이트
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.life -= dt;
+          if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(i, 1); continue; }
+          pt.mesh.position.addScaledVector(pt.vel, dt);
+          if (pt.rotVel) {
+            pt.mesh.rotation.x += pt.rotVel.x * dt;
+            pt.mesh.rotation.y += pt.rotVel.y * dt;
+          }
+          if (pt.mesh.material && pt.mesh.material.transparent) {
+            pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+          }
+        }
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.life -= dt;
+          if (sw.life <= 0) { scene.remove(sw.mesh); shockwaves.splice(i, 1); continue; }
+          const t = 1 - sw.life / sw.maxLife;
+          const sc = 1 + t * sw.maxScale;
+          sw.mesh.scale.set(sc, sc, 1);
+          sw.mesh.material.opacity = (1 - t) * 0.9;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      function applyPlayerDamage(amt) {
+        state.shield = Math.max(0, state.shield - amt);
+        updateHUD();
+        SFX.playWrong();
+        damageFlash.classList.add('hit');
+        document.body.classList.remove('shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('shake');
+        setTimeout(() => damageFlash.classList.remove('hit'), 260);
+        if (state.shield <= 0) endGame();
+      }
+
+      /* ======================================================================
+         16. 시작 / 재시작 / 카메라 & 자이로 권한 요청
+         ====================================================================== */
+      function clearWorld() {
+        enemies.forEach(e => scene.remove(e.mesh)); enemies.length = 0;
+        cores.forEach(c => scene.remove(c.mesh)); cores.length = 0;
+        projectiles.forEach(p => scene.remove(p.mesh)); projectiles.length = 0;
+        particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
+        shockwaves.forEach(s => scene.remove(s.mesh)); shockwaves.length = 0;
+      }
+
+      function startGame() {
+        clearWorld();
+        state.phase = 'PLAYING';
+        state.shield = 100;
+        state.score = 0;
+        state.wave = 1;
+        state.weaponLevel = 1;
+        state.overdriveTimer = 0;
+        state.kills = 0;
+        state.solvedCount = 0;
+        state.elapsed = 0;
+        state.spawnTimer = 0.8;
+        state.coreTimer = 6.5;
+        state.bossSpawnedWave = 0;
+        state.isFiring = false;
+
+        syncTurretVisuals(1);
+        updateHUD();
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        quizModal.classList.add('hidden');
+        hudLayer.classList.remove('hidden');
+        smartReticle.classList.remove('hidden');
+        showBanner('🚀 출격 완료! 적 함대를 격추하라!');
+      }
+
+      function endGame() {
+        state.phase = 'GAMEOVER';
+        state.isFiring = false;
+        btnFire.classList.remove('firing');
+        hudLayer.classList.add('hidden');
+        smartReticle.classList.add('hidden');
+        edgeIndicators.innerHTML = '';
+        document.getElementById('goScore').textContent = String(state.score);
+        document.getElementById('goLevel').textContent = `LV.${state.weaponLevel}`;
+        document.getElementById('goKills').textContent = `${state.kills}대`;
+        document.getElementById('goSolved').textContent = `${state.solvedCount}문제`;
+        gameOverScreen.classList.remove('hidden');
+      }
+
+      async function launchAR() {
+        SFX.init();
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' } },
+              audio: false
+            });
+            arVideo.srcObject = stream;
+            await arVideo.play();
+            arVideo.classList.add('active');
+            state.hasCamera = true;
+            state.useARCamera = true;
+            btnModeToggle.textContent = '📷 AR';
+          } catch (e) {
+            state.hasCamera = false;
+            state.useARCamera = false;
+            btnModeToggle.textContent = '🌌 우주';
+          }
+        }
+        if (typeof DeviceOrientationEvent !== 'undefined') {
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            try {
+              const res = await DeviceOrientationEvent.requestPermission();
+              if (res === 'granted') window.addEventListener('deviceorientation', onDeviceOrientation, true);
+            } catch (e) {}
+          } else {
+            window.addEventListener('deviceorientation', onDeviceOrientation, true);
+          }
+        }
+        startGame();
+      }
+
+      document.getElementById('btnStartAR').addEventListener('click', launchAR);
+      document.getElementById('btnRestartAR').addEventListener('click', startGame);
+
+      btnRecenter.addEventListener('click', () => {
+        recenterView();
+        showBanner('🎯 시점 정렬 완료');
+      });
+
+      btnModeToggle.addEventListener('click', () => {
+        if (!state.hasCamera) {
+          showBanner('🌌 현재 우주 모드로 실행 중입니다');
+          return;
+        }
+        state.useARCamera = !state.useARCamera;
+        arVideo.classList.toggle('active', state.useARCamera);
+        btnModeToggle.textContent = state.useARCamera ? '📷 AR' : '🌌 우주';
+      });
+
+      btnMute.addEventListener('click', () => {
+        SFX.muted = !SFX.muted;
+        btnMute.textContent = SFX.muted ? '🔇' : '🔊';
+      });
+
+      btnFire.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        state.isFiring = true;
+        btnFire.classList.add('firing');
+        fireWeapon();
+      });
+      const stopFire = () => { state.isFiring = false; btnFire.classList.remove('firing'); };
+      btnFire.addEventListener('pointerup', stopFire);
+      btnFire.addEventListener('pointercancel', stopFire);
+      btnFire.addEventListener('pointerleave', stopFire);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.onload = function () {
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

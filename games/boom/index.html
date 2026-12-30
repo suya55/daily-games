@@ -1,0 +1,3032 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>붐 폭탄게임 (BOOM!)</title>
+  <!-- PeerJS (2~4인 WebRTC P2P 멀티플레이어) & QRCodeJS (QR 코드 생성) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <style>
+    /* ==========================================================================
+       1. 디자인 토큰 & 기본 리셋 (모바일 세로 100dvh & Google Sites 최적화)
+       ========================================================================== */
+    :root {
+      --bg-deep: #061814;
+      --bg-table: radial-gradient(circle at 50% 34%, #124a3e 0%, #0a2d25 56%, #041310 100%);
+      --glass-bg: rgba(7, 24, 20, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --gold: #fbbf24;
+      --gold-bright: #fde047;
+      --danger: #ef4444;
+
+      /* 카드 4원색 + 특수/폭탄 */
+      --c-red-1: #fb7185; --c-red-2: #e11d48; --c-red-3: #9f1239;
+      --c-blue-1: #60a5fa; --c-blue-2: #2563eb; --c-blue-3: #1e3a8a;
+      --c-yellow-1: #fef08a; --c-yellow-2: #eab308; --c-yellow-3: #a16207;
+      --c-green-1: #4ade80; --c-green-2: #16a34a; --c-green-3: #14532d;
+      --c-wild-1: #6366f1; --c-wild-2: #1e1b4b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: var(--bg-deep);
+      background-image: var(--bg-table);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Pretendard", "Malgun Gothic", sans-serif;
+      touch-action: none;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ==========================================================================
+       2. 앱 셸 & 화면 전환
+       ========================================================================== */
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 500px;
+      height: 100%;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .app-shell.screen-shake {
+      animation: screenShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      15% { transform: translate3d(-7px, -4px, 0) rotate(-0.8deg); }
+      30% { transform: translate3d(7px, 4px, 0) rotate(0.8deg); }
+      45% { transform: translate3d(-6px, 3px, 0) rotate(-0.5deg); }
+      60% { transform: translate3d(5px, -3px, 0) rotate(0.5deg); }
+      75% { transform: translate3d(-3px, 2px, 0); }
+    }
+
+    .screen {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    /* ==========================================================================
+       3. 홈 & 로비 & 게스트 입장 화면 (초등학생 친화적 대형 UI)
+       ========================================================================== */
+    .home-screen {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+    }
+
+    .logo-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .logo-icon {
+      font-size: 3.4rem;
+      line-height: 1;
+      filter: drop-shadow(0 8px 18px rgba(239, 68, 68, 0.55));
+      animation: floatLogo 2.5s ease-in-out infinite;
+    }
+
+    @keyframes floatLogo {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-7px) rotate(3deg); }
+    }
+
+    .logo-title {
+      font-size: clamp(1.9rem, 7.2vw, 2.4rem);
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      background: linear-gradient(180deg, #ffffff 0%, #fde047 58%, #f97316 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .logo-sub {
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .glass-card {
+      width: 100%;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      padding: 16px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .text-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 800;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .text-input:focus { border-color: var(--gold); }
+
+    .big-code-input {
+      font-size: 2rem;
+      letter-spacing: 0.35em;
+      text-align: center;
+      padding: 14px;
+      color: var(--gold-bright);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #fde047 0%, #f59e0b 60%, #d97706 100%);
+      color: #1e1b0e;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.38);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.32);
+    }
+
+    .btn-blue {
+      background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(59, 130, 246, 0.35);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-sm { padding: 8px 12px; font-size: 0.82rem; border-radius: 10px; }
+
+    /* 호스트 대기실 QR + 대형 방 코드 */
+    .qr-room-panel {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1.5px dashed rgba(251, 191, 36, 0.65);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .qr-box {
+      width: 104px;
+      height: 104px;
+      background: #ffffff;
+      padding: 6px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box img, .qr-box canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    .room-code-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .room-code-huge {
+      font-size: clamp(1.7rem, 6.5vw, 2.15rem);
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: var(--gold-bright);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .lobby-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      width: 100%;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .lobby-player {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .badge-pill {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.2);
+      color: var(--gold-bright);
+    }
+
+    .status-note {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+      background: rgba(15, 23, 42, 0.55);
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: left;
+    }
+
+    /* ==========================================================================
+       4. 터치 셔플 단계
+       ========================================================================== */
+    .shuffle-screen {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 18px;
+    }
+
+    .shuffle-deck-btn {
+      width: 132px;
+      height: 186px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+      border: 3px solid var(--gold);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(251, 191, 36, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+
+    .shuffle-deck-btn:active, .shuffle-deck-btn.tapped {
+      transform: scale(0.92) rotate(-4deg);
+    }
+
+    .shuffle-progress-wrap {
+      width: 82%;
+      max-width: 300px;
+      height: 14px;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .shuffle-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fde047, #10b981);
+      transition: width 0.14s ease-out;
+    }
+
+    /* ==========================================================================
+       5. 메인 게임 테이블 (단절 없는 하나의 펠트 테이블 흐름)
+       ========================================================================== */
+    .game-screen {
+      position: relative;
+      padding: 8px 10px 0;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .top-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #e2e8f0;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(0, 0, 0, 0.36);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:active { transform: scale(0.92); }
+
+    /* 상대방 좌석 */
+    .opponents-row {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .opp-card {
+      flex: 1;
+      max-width: 145px;
+      background: rgba(15, 23, 42, 0.58);
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      border-radius: 13px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    }
+
+    .opp-card.active-turn {
+      border-color: var(--gold);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.38);
+      transform: translateY(-2px);
+    }
+
+    .opp-card.eliminated { opacity: 0.4; filter: grayscale(1); }
+
+    .opp-name {
+      font-size: 0.74rem;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .opp-meta {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+
+    .catch-btn {
+      margin-top: 2px;
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      cursor: pointer;
+      animation: pulsePop 0.75s infinite alternate;
+    }
+
+    @keyframes pulsePop {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+
+    /* 중앙 테이블 (뽑기 덱 + 3D 버림 스택) */
+    .table-center {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      position: relative;
+      padding-bottom: 18px;
+    }
+
+    .turn-status-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .turn-status-bar.my-turn {
+      border-color: var(--gold);
+      color: var(--gold-bright);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.25);
+    }
+
+    .attack-badge {
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      color: #fff;
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 900;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
+      animation: pulsePop 0.65s infinite alternate;
+    }
+
+    .piles-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 30px;
+      padding: 6px 0;
+    }
+
+    .draw-pile {
+      position: relative;
+      width: 78px;
+      height: 112px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #273552 0%, #0f172a 100%);
+      border: 2.5px solid #94a3b8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.25s ease;
+    }
+
+    .draw-pile:active { transform: scale(0.93); }
+    .draw-pile.can-draw {
+      border-color: var(--gold);
+      animation: deckBreathe 1.6s ease-in-out infinite;
+    }
+
+    @keyframes deckBreathe {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-3px) scale(1.03); }
+    }
+
+    .draw-label { font-size: 0.65rem; font-weight: 800; color: var(--gold-bright); }
+    .draw-count {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #cbd5e1;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .discard-wrap { position: relative; width: 78px; height: 112px; }
+    #discardCardSlot { position: relative; width: 78px; height: 112px; }
+
+    .discard-stack-layer {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      will-change: transform;
+      transition: opacity 0.12s ease;
+    }
+    .discard-stack-layer.stack-top { z-index: 10; }
+    .discard-stack-layer.awaiting-land { opacity: 0 !important; }
+
+    #discardCardSlot.stack-recoil {
+      animation: stackRecoil 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes stackRecoil {
+      0% { transform: scale(1); }
+      35% { transform: scale(0.92) translateY(3px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+
+    .landing-ripple {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 96px;
+      height: 128px;
+      border-radius: 18px;
+      border: 3px solid #fde047;
+      transform: translate(-50%, -50%) scale(0.75);
+      opacity: 0.95;
+      pointer-events: none;
+      z-index: 14;
+      animation: rippleOut 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .landing-ripple.sum10 { border-width: 4px; box-shadow: 0 0 24px #fde047, inset 0 0 18px #f59e0b; }
+    .landing-ripple.boom { border-width: 5px; border-color: #ef4444; box-shadow: 0 0 32px #ef4444, inset 0 0 22px #f97316; }
+
+    @keyframes rippleOut {
+      0% { transform: translate(-50%, -50%) scale(0.78); opacity: 0.95; }
+      100% { transform: translate(-50%, -50%) scale(1.68); opacity: 0; }
+    }
+
+    .active-color-ring {
+      position: absolute;
+      inset: -8px;
+      border-radius: 16px;
+      border: 3px solid transparent;
+      pointer-events: none;
+      z-index: 12;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .boom-call-btn {
+      position: absolute;
+      left: 50%;
+      bottom: 4px;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #f97316, #dc2626);
+      color: #fff;
+      border: 2px solid #fde047;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.9rem;
+      font-weight: 900;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.6);
+      cursor: pointer;
+      z-index: 25;
+      animation: pulsePop 0.65s infinite alternate;
+    }
+
+    /* ==========================================================================
+       6. 플로팅 미니 아이콘 컨트롤 (화면 단절 없음! 좌하단 게이지 / 우측 아이콘 클러스터)
+       ========================================================================== */
+    .floating-left-badge {
+      position: absolute;
+      left: 10px;
+      bottom: 164px;
+      z-index: 35;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(6, 20, 17, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: #e2e8f0;
+      pointer-events: none;
+    }
+    .floating-left-badge.warn { border-color: var(--gold); color: var(--gold-bright); }
+    .floating-left-badge.danger { border-color: var(--danger); color: #fca5a5; background: rgba(127, 29, 29, 0.72); }
+
+    .floating-right-cluster {
+      position: absolute;
+      right: 10px;
+      bottom: 162px;
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .float-icon-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(6, 20, 17, 0.72);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #f8fafc;
+      font-size: 1.08rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      transition: transform 0.14s ease, border-color 0.2s, background 0.2s;
+    }
+
+    .float-icon-btn:active { transform: scale(0.9); }
+    .float-icon-btn.active {
+      background: rgba(251, 191, 36, 0.26);
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+    }
+
+    .float-badge-num {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #1e1b0e;
+      font-size: 0.65rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #061814;
+    }
+
+    /* ==========================================================================
+       7. 카드 디자인 & 부채꼴 손패 (Fan Hand)
+       ========================================================================== */
+    .game-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      border: 2.5px solid rgba(255, 255, 255, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 900;
+      overflow: hidden;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.46), inset 0 2px 4px rgba(255, 255, 255, 0.35);
+    }
+
+    .game-card::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+    }
+
+    .card-red { background: linear-gradient(155deg, var(--c-red-1), var(--c-red-2) 52%, var(--c-red-3)); }
+    .card-blue { background: linear-gradient(155deg, var(--c-blue-1), var(--c-blue-2) 52%, var(--c-blue-3)); }
+    .card-yellow { background: linear-gradient(155deg, var(--c-yellow-1), var(--c-yellow-2) 54%, var(--c-yellow-3)); color: #1e1b0e; }
+    .card-green { background: linear-gradient(155deg, var(--c-green-1), var(--c-green-2) 52%, var(--c-green-3)); }
+    .card-wild {
+      background: conic-gradient(from 45deg, #f43f5e, #eab308, #22c55e, #3b82f6, #a855f7, #f43f5e);
+      padding: 3px;
+    }
+    .card-wild-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 9px;
+      background: radial-gradient(circle at 50% 35%, #312e81, #0f172a);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-corner-tl {
+      position: absolute;
+      top: 5px;
+      left: 6px;
+      font-size: 0.74rem;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .card-corner-br {
+      position: absolute;
+      bottom: 5px;
+      right: 6px;
+      font-size: 0.74rem;
+      line-height: 1;
+      font-weight: 900;
+      transform: rotate(180deg);
+    }
+
+    .card-center-val {
+      font-size: 1.95rem;
+      line-height: 1;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+    }
+    .card-yellow .card-center-val { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55); }
+    .card-sub-label { font-size: 0.6rem; font-weight: 900; margin-top: 2px; }
+
+    /* 부채꼴 손패 무대 (투명하게 테이블과 자연스럽게 이어짐) */
+    .fan-stage {
+      position: relative;
+      width: 100%;
+      height: 162px;
+      flex-shrink: 0;
+      touch-action: none;
+      overflow: visible;
+      z-index: 30;
+    }
+
+    .selected-micro-hint {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 60;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .fan-card {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      width: 74px;
+      height: 108px;
+      margin-left: -37px;
+      transform-origin: center bottom;
+      will-change: transform;
+      cursor: pointer;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, filter 0.18s ease;
+    }
+
+    .fan-card.is-dragging {
+      transition: none !important;
+      z-index: 200 !important;
+    }
+
+    .fan-card.not-playable {
+      opacity: 0.48;
+      filter: saturate(0.55) brightness(0.85);
+    }
+
+    .fan-card.playable .game-card {
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.46), 0 0 12px rgba(253, 224, 71, 0.32);
+    }
+
+    .fan-card.focused .game-card,
+    .fan-card.selected .game-card {
+      border-color: #fde047;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.6), 0 0 0 3px #fde047, 0 0 22px rgba(251, 191, 36, 0.65);
+    }
+
+    .fan-card.spring-reject {
+      animation: rejectShake 0.32s ease;
+    }
+
+    @keyframes rejectShake {
+      0%, 100% { margin-left: -37px; }
+      25% { margin-left: -46px; }
+      50% { margin-left: -28px; }
+      75% { margin-left: -42px; }
+    }
+
+    .card-badge {
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 0.58rem;
+      font-weight: 900;
+      white-space: nowrap;
+      z-index: 12;
+      pointer-events: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .badge-sum10 { background: linear-gradient(135deg, #fde047, #f59e0b); color: #1e1b0e; }
+    .badge-defend { background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff; }
+
+    /* 전체보기 반투명 그리드 오버레이 (카드가 많을 때 ⊞ 버튼으로 열기) */
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 15, 13, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 820;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      gap: 12px;
+    }
+
+    .grid-overlay-cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      overflow-y: auto;
+      padding: 8px 4px 20px;
+      touch-action: pan-y;
+    }
+
+    .grid-card-item {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 74 / 108;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.15s;
+    }
+    .grid-card-item.not-playable { opacity: 0.4; filter: saturate(0.5); }
+    .grid-card-item.selected { transform: scale(1.06); z-index: 10; }
+    .grid-card-item.selected .game-card {
+      border-color: #fde047;
+      box-shadow: 0 0 0 3px #fde047, 0 8px 20px rgba(251, 191, 36, 0.55);
+    }
+
+    /* ==========================================================================
+       8. 비행 카드 오버레이, 배너, 토스트, 모달
+       ========================================================================== */
+    .anim-layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 900;
+      perspective: 1000px;
+      overflow: hidden;
+    }
+
+    .flying-card-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 78px;
+      height: 112px;
+      pointer-events: none;
+      will-change: transform;
+      transform-style: preserve-3d;
+    }
+
+    .flying-card-3d {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .flying-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 12px;
+    }
+
+    .flying-face-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(145deg, #273552 0%, #0f172a 100%);
+      border: 2.5px solid var(--gold);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+    }
+
+    .fx-banner {
+      position: fixed;
+      left: 50%;
+      top: 38%;
+      transform: translate(-50%, -50%) scale(0.75);
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid var(--gold);
+      color: var(--gold-bright);
+      padding: 10px 22px;
+      border-radius: 16px;
+      font-size: 1.12rem;
+      font-weight: 900;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 950;
+      white-space: nowrap;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.2s, transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
+    }
+    .fx-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: 62px;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.94);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 960;
+      transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 970;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 345px;
+      background: #0d241f;
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      border-radius: 22px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .color-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .color-pick-btn {
+      padding: 16px;
+      border-radius: 14px;
+      border: 2.5px solid rgba(255, 255, 255, 0.85);
+      font-size: 1rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .rules-ul {
+      text-align: left;
+      font-size: 0.82rem;
+      line-height: 1.58;
+      color: #cbd5e1;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 965;
+    }
+  </style>
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- ====================================================================
+         1. 홈 화면 (초등학생도 한눈에 아는 3대 버튼)
+         ==================================================================== -->
+    <section id="homeScreen" class="screen home-screen">
+      <div class="logo-wrap">
+        <div class="logo-icon">💣</div>
+        <h1 class="logo-title">붐 폭탄게임</h1>
+        <p class="logo-sub">부채꼴 손패 · 합 10 콤보 · 친구와 실시간 대전</p>
+      </div>
+
+      <div class="glass-card">
+        <input id="nicknameInput" class="text-input" type="text" maxlength="8" placeholder="내 닉네임 (예: 폭탄왕)" value="플레이어" />
+
+        <button id="btnInstantAI" class="btn btn-gold" type="button">
+          ⚡ AI와 바로 연습하기 (3인전)
+        </button>
+
+        <button id="btnCreateRoom" class="btn btn-emerald" type="button">
+          🏠 방 만들기 (호스트)
+        </button>
+
+        <button id="btnOpenJoin" class="btn btn-blue" type="button">
+          🚪 방 들어가기 (친구 방)
+        </button>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button id="btnHomeRules" class="btn btn-ghost btn-sm" type="button">? 게임 규칙</button>
+        <button id="btnHomeSound" class="btn btn-ghost btn-sm" type="button">🔊 효과음 켜짐</button>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         2. 게스트 방 들어가기 화면 (?room=XXXX 자동 인식 + 대형 숫자 키패드)
+         ==================================================================== -->
+    <section id="joinScreen" class="screen hidden" style="justify-content:center;">
+      <div class="glass-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="font-size:1.15rem; font-weight:900;">🚪 친구 방 들어가기</h2>
+          <button id="btnJoinBack" class="btn btn-ghost btn-sm" type="button">뒤로</button>
+        </div>
+
+        <p style="font-size:0.84rem; color:#cbd5e1;">
+          친구 화면에 뜬 <strong>4자리 방 코드</strong>를 입력하세요!
+        </p>
+
+        <input id="joinCodeInput" class="text-input big-code-input" type="tel" inputmode="numeric" maxlength="4" placeholder="0000" />
+
+        <button id="btnJoinSubmit" class="btn btn-gold" type="button">
+          🚀 방에 들어가기
+        </button>
+
+        <div id="joinStatusNote" class="status-note">
+          💡 같은 Wi-Fi가 아니어도(LTE/5G) 인터넷만 되면 연결됩니다. 만약 학교 공용 Wi-Fi에서 연결이 막히면 모바일 데이터나 핫스팟을 이용해 보세요!
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         3. 호스트/게스트 대기실 (QR 코드 + 대형 4자리 방 코드 + AI 봇 추가)
+         ==================================================================== -->
+    <section id="lobbyScreen" class="screen hidden" style="justify-content:center;">
+      <div class="glass-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="font-size:1.12rem; font-weight:900;">🏠 게임 대기실</h2>
+          <button id="btnLeaveLobby" class="btn btn-ghost btn-sm" type="button">나가기</button>
+        </div>
+
+        <div class="qr-room-panel">
+          <div id="qrCodeBox" class="qr-box" aria-label="게임방 QR 코드"></div>
+          <div class="room-code-info">
+            <span style="font-size:0.72rem; color:#94a3b8; font-weight:800;">카메라로 QR 찍기 또는 코드 입력</span>
+            <div id="lobbyRoomCode" class="room-code-huge">0 0 0 0</div>
+            <button id="btnCopyLink" class="btn btn-ghost btn-sm" type="button">🔗 링크 복사</button>
+          </div>
+        </div>
+
+        <div id="lobbyPlayerList" class="lobby-list"></div>
+
+        <div id="hostLobbyControls" style="display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; gap:8px;">
+            <button id="btnAddBot" class="btn btn-ghost btn-sm" type="button" style="flex:1;">🤖 + AI 봇</button>
+            <button id="btnRemoveBot" class="btn btn-ghost btn-sm" type="button" style="flex:1;">🤖 - AI 봇</button>
+          </div>
+          <button id="btnStartShuffle" class="btn btn-gold" type="button" disabled>🃏 카드 섞기 시작</button>
+        </div>
+
+        <p id="guestWaitMsg" class="hidden" style="text-align:center; font-size:0.84rem; color:#fde047; font-weight:800;">
+          방장(호스트)이 게임을 시작하길 기다리는 중...
+        </p>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         4. 화면 터치 셔플 단계
+         ==================================================================== -->
+    <section id="shuffleScreen" class="screen shuffle-screen hidden">
+      <div>
+        <h2 style="font-size:1.35rem; font-weight:900; color:#fde047;">카드를 섞어주세요!</h2>
+        <p style="font-size:0.85rem; color:#cbd5e1; margin-top:4px;">가운데 카드 뭉치를 빠르게 연타하세요</p>
+      </div>
+
+      <button id="btnShuffleTap" class="shuffle-deck-btn" type="button">
+        <span style="font-size:2.6rem;">🃏</span>
+        <span style="font-size:0.85rem; font-weight:900; color:#fde047;">터치해서 섞기!</span>
+      </button>
+
+      <div class="shuffle-progress-wrap">
+        <div id="shuffleProgressBar" class="shuffle-progress-bar"></div>
+      </div>
+      <div id="shufflePctText" style="font-size:1.1rem; font-weight:900; color:#fde047;">0%</div>
+    </section>
+
+    <!-- ====================================================================
+         5. 메인 게임 테이블 (단절 없는 펠트 테이블 + 부채꼴 손패 + 플로팅 아이콘)
+         ==================================================================== -->
+    <section id="gameScreen" class="screen game-screen hidden">
+      <!-- 상단 바 -->
+      <header class="top-bar">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span id="gameRoomPill" class="top-pill">⚡ AI 연습</span>
+          <span id="dirPill" class="top-pill">↻ 시계방향</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button id="btnGameRules" class="icon-btn" type="button" title="규칙">?</button>
+          <button id="btnGameSound" class="icon-btn" type="button" title="소리">🔊</button>
+          <button id="btnGameExit" class="icon-btn" type="button" title="나가기">✕</button>
+        </div>
+      </header>
+
+      <!-- 상대방 좌석 -->
+      <div id="opponentsRow" class="opponents-row"></div>
+
+      <!-- 중앙 테이블 -->
+      <main id="tableCenter" class="table-center">
+        <div id="turnStatusBar" class="turn-status-bar">내 차례!</div>
+        <div id="attackBadge" class="attack-badge hidden">💥 누적 공격 +2장!</div>
+
+        <div class="piles-row">
+          <div id="drawPile" class="draw-pile" role="button" aria-label="카드 뽑기">
+            <span style="font-size:1.85rem;">💣</span>
+            <span class="draw-label">카드 뽑기</span>
+            <span id="drawCountText" class="draw-count">60장</span>
+          </div>
+
+          <div class="discard-wrap">
+            <div id="activeColorRing" class="active-color-ring"></div>
+            <div id="discardCardSlot"></div>
+          </div>
+        </div>
+
+        <button id="btnBoomCall" class="boom-call-btn hidden" type="button">🔥 붐! (BOOM!)</button>
+      </main>
+
+      <!-- 좌하단 컴팩트 장수/파산 배지 -->
+      <div id="bankruptBadge" class="floating-left-badge">🃏 7/16</div>
+
+      <!-- 우측 플로팅 미니 아이콘 클러스터 (✨ 필터 / ⇅ 정렬 / ⊞ 전체보기) -->
+      <div class="floating-right-cluster">
+        <button id="btnFloatFilter" class="float-icon-btn" type="button" title="낼 수 있는 카드만 보기">
+          <span>✨</span>
+          <span id="playableCountBadge" class="float-badge-num">0</span>
+        </button>
+        <button id="btnFloatSort" class="float-icon-btn" type="button" title="정렬 변경">⇅</button>
+        <button id="btnFloatGrid" class="float-icon-btn" type="button" title="전체 카드 그리드 보기">⊞</button>
+      </div>
+
+      <!-- 부채꼴 손패 무대 -->
+      <section id="fanStage" class="fan-stage" aria-label="내 부채꼴 손패">
+        <div id="selectedMicroHint" class="selected-micro-hint hidden">한 번 더 터치하거나 위로 밀기 ▲</div>
+      </section>
+    </section>
+  </div>
+
+  <!-- 전체보기 반투명 그리드 오버레이 -->
+  <div id="gridOverlay" class="grid-overlay hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:1rem; font-weight:900; color:#fde047;">⊞ 내 전체 카드 (두 번 터치해서 내기)</span>
+      <button id="btnCloseGrid" class="btn btn-ghost btn-sm" type="button">닫기 ✕</button>
+    </div>
+    <div id="gridOverlayCards" class="grid-overlay-cards"></div>
+  </div>
+
+  <!-- 오버레이 이펙트 -->
+  <div id="fxBanner" class="fx-banner">합 10! ✨</div>
+  <div id="toastEl" class="toast"></div>
+  <div id="animLayer" class="anim-layer" aria-hidden="true"></div>
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- 색상 선택 모달 -->
+  <div id="colorModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 style="font-size:1.15rem; font-weight:900;">다음 색상을 선택하세요</h3>
+      <div class="color-grid">
+        <button class="color-pick-btn card-red" data-color="red" type="button" style="color:#fff;">빨강</button>
+        <button class="color-pick-btn card-blue" data-color="blue" type="button" style="color:#fff;">파랑</button>
+        <button class="color-pick-btn card-yellow" data-color="yellow" type="button" style="color:#1e1b0e;">노랑</button>
+        <button class="color-pick-btn card-green" data-color="green" type="button" style="color:#fff;">초록</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 승리 모달 -->
+  <div id="winModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="font-size:3rem;">🏆</div>
+      <h2 id="winTitle" style="font-size:1.4rem; font-weight:900; color:#fde047;">승리!</h2>
+      <p id="winSub" style="font-size:0.88rem; color:#cbd5e1;"></p>
+      <div id="winRankList" style="display:flex; flex-direction:column; gap:6px; text-align:left;"></div>
+      <div style="display:flex; gap:8px; margin-top:4px;">
+        <button id="btnWinHome" class="btn btn-ghost" type="button" style="flex:1;">홈으로</button>
+        <button id="btnWinRematch" class="btn btn-gold" type="button" style="flex:1.4;">다시 하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 규칙 모달 -->
+  <div id="rulesModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <h3 style="font-size:1.15rem; font-weight:900; color:#fde047;">💣 붐 폭탄게임 규칙</h3>
+      <ul class="rules-ul">
+        <li><strong>카드 내기:</strong> 바닥 카드와 <strong>같은 색</strong>, <strong>같은 숫자/기호</strong>, 또는 숫자의 <strong>합이 10</strong>(예: 7 위에 3!)이면 낼 수 있어요.</li>
+        <li><strong>손패 조작:</strong> 카드를 <strong>좌우로 문지르면</strong> 쏙 올라오고, <strong>위로 휙 밀면</strong> 던져서 냅니다! 또는 <strong>한 번 터치(선택) → 한 번 더 터치(제출)</strong>도 가능해요.</li>
+        <li><strong>공격(+2) &amp; 폭탄(+3):</strong> 다음 사람에게 카드를 먹입니다. 공격/폭탄으로 반격하거나 <strong>맨홀(🕳️)</strong>로 막을 수 있어요.</li>
+        <li><strong>유턴(🔄) &amp; 무지개(🌈):</strong> 유턴은 순서 반전(2인전은 한 번 더!), 무지개는 원하는 색으로 바꿉니다.</li>
+        <li><strong>붐!(BOOM!) &amp; 파산:</strong> 1장 남으면 <strong>🔥 붐!</strong>을 외치세요. 16장이 되면 파산 탈락!</li>
+      </ul>
+      <button id="btnCloseRules" class="btn btn-gold" type="button">알겠어요!</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. 상수 & 설정
+         ====================================================================== */
+      const COLORS = ['red', 'blue', 'yellow', 'green'];
+      const COLOR_KO = { red: '빨강', blue: '파랑', yellow: '노랑', green: '초록' };
+      const COLOR_HEX = { red: '#e11d48', blue: '#2563eb', yellow: '#eab308', green: '#16a34a' };
+      const BANKRUPT_LIMIT = 16;
+      const AVATARS = ['🦊', '🐼', '🐯', '🐸'];
+      const BOT_NAMES = ['폭탄봇', '알파봇', '터보봇'];
+      const GOOGLE_SITES_URL = 'https://sites.google.com/view/boom-game-jb/full-page-embed';
+      const PEER_PREFIX = 'boom-jb-game-';
+      const PEER_CONFIG = {
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
+          ]
+        }
+      };
+
+      let cardUidCounter = 1;
+      const nextCardId = () => `c_${cardUidCounter++}_${Math.random().toString(36).slice(2, 5)}`;
+
+      /* ======================================================================
+         2. Web Audio API 효과음 (슬라이드 틱, 스냅, 셔플, 합10, 폭탄, 승리)
+         ====================================================================== */
+      const SFX = {
+        ctx: null,
+        enabled: true,
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        },
+        playTick() {
+          if (!this.enabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(760, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.025);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.03);
+          } catch (e) {}
+        },
+        playShuffle() {
+          if (!this.enabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240 + Math.random() * 180, now);
+            osc.frequency.exponentialRampToValueAtTime(90, now + 0.045);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.055);
+          } catch (e) {}
+        },
+        playSwipe() {
+          if (!this.enabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(740, now + 0.08);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.1);
+          } catch (e) {}
+        },
+        playSlap() {
+          if (!this.enabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const bufLen = Math.floor(this.ctx.sampleRate * 0.055);
+            const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.22));
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const hp = this.ctx.createBiquadFilter();
+            hp.type = 'bandpass'; hp.frequency.setValueAtTime(1200, now);
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+            src.connect(hp); hp.connect(gain); gain.connect(this.ctx.destination);
+            src.start(now);
+          } catch (e) {}
+        },
+        playSum10() {
+          if (!this.enabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            [587.33, 880, 1174.66].forEach((f, i) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(f, now + i * 0.06);
+              gain.gain.setValueAtTime(0.18, now + i * 0.06);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.18);
+              osc.connect(gain); gain.connect(this.ctx.destination);
+              osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.2);
+            });
+          } catch (e) {}
+        },
+        playBoom() {
+          if (!this.enabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            const bufLen = Math.floor(this.ctx.sampleRate * 0.38);
+            const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < bufLen; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.28));
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(420, now);
+            lp.frequency.exponentialRampToValueAtTime(60, now + 0.35);
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.42, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            src.connect(lp); lp.connect(gain); gain.connect(this.ctx.destination);
+            src.start(now);
+          } catch (e) {}
+        },
+        playWin() {
+          if (!this.enabled) return;
+          try {
+            this.init();
+            const now = this.ctx.currentTime;
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'triangle';
+              const t = now + i * 0.11;
+              osc.frequency.setValueAtTime(f, t);
+              gain.gain.setValueAtTime(0.22, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+              osc.connect(gain); gain.connect(this.ctx.destination);
+              osc.start(t); osc.stop(t + 0.36);
+            });
+          } catch (e) {}
+        }
+      };
+
+      /* ======================================================================
+         3. 폭죽(Confetti)
+         ====================================================================== */
+      const Confetti = {
+        canvas: document.getElementById('confettiCanvas'),
+        ctx: null,
+        particles: [],
+        animId: null,
+        start() {
+          this.ctx = this.canvas.getContext('2d');
+          this.canvas.width = window.innerWidth;
+          this.canvas.height = window.innerHeight;
+          const colors = ['#e11d48', '#fbbf24', '#3b82f6', '#22c55e', '#ffffff', '#f97316'];
+          this.particles = Array.from({ length: 95 }, () => ({
+            x: Math.random() * this.canvas.width,
+            y: Math.random() * -this.canvas.height * 0.5,
+            w: 6 + Math.random() * 6,
+            h: 6 + Math.random() * 8,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            vx: (Math.random() - 0.5) * 4,
+            vy: 2.6 + Math.random() * 3.8,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.22
+          }));
+          this.loop();
+        },
+        loop() {
+          if (!this.ctx) return;
+          this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+          let alive = 0;
+          for (const p of this.particles) {
+            p.x += p.vx; p.y += p.vy; p.rot += p.vRot;
+            if (p.y < this.canvas.height + 20) alive++;
+            this.ctx.save();
+            this.ctx.translate(p.x, p.y);
+            this.ctx.rotate(p.rot);
+            this.ctx.fillStyle = p.color;
+            this.ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            this.ctx.restore();
+          }
+          if (alive > 0) this.animId = requestAnimationFrame(() => this.loop());
+          else this.stop();
+        },
+        stop() {
+          if (this.animId) cancelAnimationFrame(this.animId);
+          this.animId = null;
+          if (this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        }
+      };
+
+      /* ======================================================================
+         4. 네트워크 & 게임 상태
+         ====================================================================== */
+      let peer = null;
+      let isHost = true;
+      let isSoloMode = false;
+      let roomCode = '';
+      let myId = 'host';
+      let myName = '플레이어';
+      const guestConns = new Map();
+      let hostConn = null;
+
+      const hostState = {
+        phase: 'HOME',
+        players: [],
+        deck: [],
+        discard: [],
+        activeColor: 'red',
+        turnIndex: 0,
+        direction: 1,
+        attackStack: 0,
+        shuffleTaps: 0,
+        shuffleTarget: 14,
+        winnerId: null,
+        rankings: [],
+        lastAction: null
+      };
+
+      let viewState = null;
+      let pendingColorCardId = null;
+      let botTimer = null;
+      let lastProcessedActionTs = 0;
+      let lastPlayedLocalRect = null;
+      let lastPlayedLocalCardId = null;
+
+      // 부채꼴 손패 & 플로팅 컨트롤 상태
+      const handUX = {
+        filterPlayable: false,
+        sortMode: 0, // 0: 가능순, 1: 색상별, 2: 숫자별
+        selectedCardId: null,
+        focusedIndex: -1,
+        renderedList: [], // 현재 화면에 표시된 { card, check, baseX, baseY, baseAngle, z }
+        gridOpen: false
+      };
+      const SORT_LABELS = ['가능순', '색상별', '숫자별'];
+
+      /* ======================================================================
+         5. DOM 캐시
+         ====================================================================== */
+      const appShell = document.getElementById('appShell');
+      const homeScreen = document.getElementById('homeScreen');
+      const joinScreen = document.getElementById('joinScreen');
+      const lobbyScreen = document.getElementById('lobbyScreen');
+      const shuffleScreen = document.getElementById('shuffleScreen');
+      const gameScreen = document.getElementById('gameScreen');
+
+      const nicknameInput = document.getElementById('nicknameInput');
+      const joinCodeInput = document.getElementById('joinCodeInput');
+      const joinStatusNote = document.getElementById('joinStatusNote');
+      const qrCodeBox = document.getElementById('qrCodeBox');
+      const lobbyRoomCode = document.getElementById('lobbyRoomCode');
+      const lobbyPlayerList = document.getElementById('lobbyPlayerList');
+      const hostLobbyControls = document.getElementById('hostLobbyControls');
+      const guestWaitMsg = document.getElementById('guestWaitMsg');
+      const btnAddBot = document.getElementById('btnAddBot');
+      const btnRemoveBot = document.getElementById('btnRemoveBot');
+      const btnStartShuffle = document.getElementById('btnStartShuffle');
+
+      const btnShuffleTap = document.getElementById('btnShuffleTap');
+      const shuffleProgressBar = document.getElementById('shuffleProgressBar');
+      const shufflePctText = document.getElementById('shufflePctText');
+
+      const gameRoomPill = document.getElementById('gameRoomPill');
+      const dirPill = document.getElementById('dirPill');
+      const opponentsRow = document.getElementById('opponentsRow');
+      const tableCenter = document.getElementById('tableCenter');
+      const turnStatusBar = document.getElementById('turnStatusBar');
+      const attackBadge = document.getElementById('attackBadge');
+      const drawPile = document.getElementById('drawPile');
+      const drawCountText = document.getElementById('drawCountText');
+      const discardCardSlot = document.getElementById('discardCardSlot');
+      const activeColorRing = document.getElementById('activeColorRing');
+      const btnBoomCall = document.getElementById('btnBoomCall');
+
+      const bankruptBadge = document.getElementById('bankruptBadge');
+      const btnFloatFilter = document.getElementById('btnFloatFilter');
+      const playableCountBadge = document.getElementById('playableCountBadge');
+      const btnFloatSort = document.getElementById('btnFloatSort');
+      const btnFloatGrid = document.getElementById('btnFloatGrid');
+      const fanStage = document.getElementById('fanStage');
+      const selectedMicroHint = document.getElementById('selectedMicroHint');
+
+      const gridOverlay = document.getElementById('gridOverlay');
+      const gridOverlayCards = document.getElementById('gridOverlayCards');
+
+      const fxBanner = document.getElementById('fxBanner');
+      const toastEl = document.getElementById('toastEl');
+      const animLayer = document.getElementById('animLayer');
+      const colorModal = document.getElementById('colorModal');
+      const winModal = document.getElementById('winModal');
+      const winTitle = document.getElementById('winTitle');
+      const winSub = document.getElementById('winSub');
+      const winRankList = document.getElementById('winRankList');
+      const rulesModal = document.getElementById('rulesModal');
+
+      /* ======================================================================
+         6. 토스트 & 배너
+         ====================================================================== */
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100);
+      }
+
+      let fxTimer = null;
+      function showFxBanner(text, shake, sound) {
+        if (text) {
+          fxBanner.textContent = text;
+          fxBanner.classList.add('show');
+          clearTimeout(fxTimer);
+          fxTimer = setTimeout(() => fxBanner.classList.remove('show'), 1250);
+        }
+        if (shake) {
+          appShell.classList.remove('screen-shake');
+          void appShell.offsetWidth;
+          appShell.classList.add('screen-shake');
+        }
+        if (sound === 'sum10') SFX.playSum10();
+        else if (sound === 'boom') SFX.playBoom();
+        else if (sound === 'win') SFX.playWin();
+        else if (sound === 'swipe') SFX.playSwipe();
+      }
+
+      /* ======================================================================
+         7. 덱 & 붐 폭탄게임 규칙
+         ====================================================================== */
+      function createFullDeck() {
+        const deck = [];
+        for (const color of COLORS) {
+          for (let n = 1; n <= 9; n++) {
+            deck.push({ id: nextCardId(), color, type: 'num', value: n });
+          }
+          deck.push({ id: nextCardId(), color, type: 'attack', value: 0 });
+          deck.push({ id: nextCardId(), color, type: 'attack', value: 0 });
+          deck.push({ id: nextCardId(), color, type: 'uturn', value: 0 });
+          deck.push({ id: nextCardId(), color, type: 'manhole', value: 0 });
+        }
+        for (let i = 0; i < 3; i++) {
+          deck.push({ id: nextCardId(), color: 'wild', type: 'rainbow', value: 0 });
+          deck.push({ id: nextCardId(), color: 'wild', type: 'boom', value: 0 });
+        }
+        return shuffleArray(deck);
+      }
+
+      function shuffleArray(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function checkPlayable(card, topCard, activeColor, attackStack) {
+        if (!card || !topCard) return { ok: false, isSum10: false, isDefend: false };
+        if (attackStack > 0) {
+          if (card.type === 'attack' || card.type === 'boom' || card.type === 'manhole') {
+            return { ok: true, isSum10: false, isDefend: true };
+          }
+          return { ok: false, isSum10: false, isDefend: false };
+        }
+        if (card.type === 'rainbow' || card.type === 'boom') {
+          return { ok: true, isSum10: false, isDefend: false };
+        }
+        const isSum10 = card.type === 'num' && topCard.type === 'num' && (card.value + topCard.value === 10);
+        if (isSum10) return { ok: true, isSum10: true, isDefend: false };
+        if (card.color === activeColor) return { ok: true, isSum10: false, isDefend: false };
+        if (card.type === topCard.type) {
+          if (card.type === 'num' && card.value === topCard.value) return { ok: true, isSum10: false, isDefend: false };
+          if (card.type !== 'num') return { ok: true, isSum10: false, isDefend: false };
+        }
+        return { ok: false, isSum10: false, isDefend: false };
+      }
+
+      /* ======================================================================
+         8. 호스트 게임 엔진
+         ====================================================================== */
+      function buildSanitizedView(targetPlayerId) {
+        const me = hostState.players.find(p => p.id === targetPlayerId);
+        return {
+          phase: hostState.phase,
+          roomCode,
+          isSoloMode,
+          myId: targetPlayerId,
+          myHand: me ? me.hand : [],
+          mySaidBoom: me ? me.saidBoom : false,
+          players: hostState.players.map(p => ({
+            id: p.id,
+            name: p.name,
+            avatar: p.avatar,
+            isHost: p.isHost,
+            isBot: p.isBot,
+            handCount: p.hand.length,
+            saidBoom: p.saidBoom,
+            eliminated: p.eliminated
+          })),
+          deckCount: hostState.deck.length,
+          discardCount: hostState.discard.length,
+          discardStack: hostState.discard.slice(-7),
+          topCard: hostState.discard.length > 0 ? hostState.discard[hostState.discard.length - 1] : null,
+          activeColor: hostState.activeColor,
+          turnIndex: hostState.turnIndex,
+          direction: hostState.direction,
+          attackStack: hostState.attackStack,
+          shufflePct: Math.min(100, Math.round((hostState.shuffleTaps / hostState.shuffleTarget) * 100)),
+          winnerId: hostState.winnerId,
+          rankings: hostState.rankings,
+          lastAction: hostState.lastAction
+        };
+      }
+
+      function broadcastState(fx) {
+        if (!isHost) return;
+        applyViewState(buildSanitizedView(myId), fx);
+        guestConns.forEach((conn, playerId) => {
+          if (conn && conn.open) {
+            try { conn.send({ type: 'STATE', state: buildSanitizedView(playerId), fx }); } catch (e) {}
+          }
+        });
+      }
+
+      function sendToHost(action) {
+        if (isHost) handleHostAction(myId, action);
+        else if (hostConn && hostConn.open) hostConn.send(action);
+      }
+
+      function getNextActiveIndex(fromIdx, steps) {
+        const len = hostState.players.length;
+        let idx = fromIdx, moved = 0, guard = 0;
+        while (moved < steps && guard < 20) {
+          idx = (idx + hostState.direction + len) % len;
+          if (!hostState.players[idx].eliminated) moved++;
+          guard++;
+        }
+        return idx;
+      }
+
+      function replenishDeckIfNeeded() {
+        if (hostState.deck.length > 0 || hostState.discard.length <= 1) return;
+        const top = hostState.discard.pop();
+        hostState.deck = shuffleArray(hostState.discard);
+        hostState.discard = [top];
+      }
+
+      function drawCardsForPlayer(player, count) {
+        for (let i = 0; i < count; i++) {
+          replenishDeckIfNeeded();
+          if (hostState.deck.length === 0) break;
+          player.hand.push(hostState.deck.pop());
+        }
+        if (player.hand.length > 1) player.saidBoom = false;
+        if (player.hand.length >= BANKRUPT_LIMIT) player.eliminated = true;
+      }
+
+      function startShufflePhase() {
+        clearTimeout(botTimer);
+        hostState.phase = 'SHUFFLE';
+        hostState.shuffleTaps = 0;
+        hostState.shuffleTarget = Math.max(10, hostState.players.length * 4);
+        broadcastState();
+      }
+
+      function dealAndStartGame() {
+        hostState.deck = createFullDeck();
+        hostState.discard = [];
+        hostState.attackStack = 0;
+        hostState.direction = 1;
+        hostState.winnerId = null;
+        hostState.rankings = [];
+
+        hostState.players.forEach(p => {
+          p.hand = []; p.saidBoom = false; p.eliminated = false;
+          drawCardsForPlayer(p, 7);
+        });
+
+        let firstIdx = hostState.deck.findIndex(c => c.type === 'num');
+        if (firstIdx === -1) firstIdx = 0;
+        const [firstCard] = hostState.deck.splice(firstIdx, 1);
+        hostState.discard.push(firstCard);
+        hostState.activeColor = firstCard.color;
+        hostState.turnIndex = 0;
+        hostState.phase = 'PLAYING';
+        hostState.lastAction = { type: 'DEAL', ts: Date.now() + Math.random() };
+
+        broadcastState({ text: '🃏 게임 시작!', shake: false, sound: 'swipe' });
+        scheduleBotIfNeeded();
+      }
+
+      function handleHostAction(playerId, action) {
+        if (!isHost) return;
+        if (action.type === 'SHUFFLE_TAP' && hostState.phase === 'SHUFFLE') {
+          hostState.shuffleTaps++;
+          SFX.playShuffle();
+          if (hostState.shuffleTaps >= hostState.shuffleTarget) dealAndStartGame();
+          else broadcastState();
+          return;
+        }
+        if (hostState.phase !== 'PLAYING') return;
+
+        if (action.type === 'PLAY_CARD') processPlayCard(playerId, action.cardId, action.chosenColor);
+        else if (action.type === 'DRAW_CARD') processDrawCard(playerId);
+        else if (action.type === 'CALL_BOOM') {
+          const p = hostState.players.find(x => x.id === playerId);
+          if (p && p.hand.length <= 2 && !p.saidBoom) {
+            p.saidBoom = true;
+            broadcastState({ text: `🔥 ${p.name}: 붐!`, shake: false, sound: 'sum10' });
+          }
+        } else if (action.type === 'CATCH_BOOM') {
+          const target = hostState.players.find(x => x.id === action.targetId);
+          if (target && !target.eliminated && target.hand.length === 1 && !target.saidBoom) {
+            drawCardsForPlayer(target, 2);
+            broadcastState({ text: `🚨 잡았다! ${target.name} +2장!`, shake: true, sound: 'boom' });
+          }
+        }
+      }
+
+      function processPlayCard(playerId, cardId, chosenColor) {
+        const current = hostState.players[hostState.turnIndex];
+        if (!current || current.id !== playerId) return;
+        const cardIdx = current.hand.findIndex(c => c.id === cardId);
+        if (cardIdx === -1) return;
+
+        const card = current.hand[cardIdx];
+        const topCard = hostState.discard[hostState.discard.length - 1];
+        const check = checkPlayable(card, topCard, hostState.activeColor, hostState.attackStack);
+        if (!check.ok) return;
+
+        current.hand.splice(cardIdx, 1);
+        hostState.discard.push(card);
+
+        let steps = 1;
+        let fx = { text: '', shake: false, sound: 'swipe' };
+
+        if (card.type === 'rainbow') {
+          hostState.activeColor = COLORS.includes(chosenColor) ? chosenColor : 'red';
+          fx = { text: `🌈 ${COLOR_KO[hostState.activeColor]}으로 변경!`, shake: false, sound: 'sum10' };
+        } else if (card.type === 'boom') {
+          hostState.activeColor = COLORS.includes(chosenColor) ? chosenColor : 'red';
+          hostState.attackStack += 3;
+          fx = { text: `💣 폭탄! +${hostState.attackStack}장 누적!`, shake: true, sound: 'boom' };
+        } else if (card.type === 'attack') {
+          hostState.activeColor = card.color;
+          hostState.attackStack += 2;
+          fx = { text: `⚡ 공격! +${hostState.attackStack}장!`, shake: true, sound: 'boom' };
+        } else if (card.type === 'manhole') {
+          hostState.activeColor = card.color;
+          if (hostState.attackStack > 0) {
+            hostState.attackStack = 0;
+            fx = { text: `🕳️ 맨홀로 공격 완벽 방어!`, shake: false, sound: 'sum10' };
+          } else {
+            steps = 2;
+            fx = { text: `🕳️ 맨홀! 다음 턴 건너뛰기`, shake: false, sound: 'swipe' };
+          }
+        } else if (card.type === 'uturn') {
+          hostState.activeColor = card.color;
+          const aliveCount = hostState.players.filter(p => !p.eliminated).length;
+          if (aliveCount === 2) {
+            steps = 0;
+            fx = { text: `🔄 유턴! 한 번 더!`, shake: false, sound: 'sum10' };
+          } else {
+            hostState.direction *= -1;
+            fx = { text: `🔄 진행 방향 반전!`, shake: false, sound: 'swipe' };
+          }
+        } else {
+          hostState.activeColor = card.color;
+          if (check.isSum10) fx = { text: `✨ 합 10 콤보!`, shake: false, sound: 'sum10' };
+        }
+
+        if (current.hand.length === 0) {
+          hostState.winnerId = current.id;
+          hostState.lastAction = { type: 'PLAY', playerId, card, isSum10: check.isSum10, ts: Date.now() + Math.random() };
+          finishGameByHost();
+          return;
+        }
+
+        if (current.hand.length === 1 && current.isBot && Math.random() < 0.72) current.saidBoom = true;
+
+        hostState.lastAction = { type: 'PLAY', playerId, card, isSum10: check.isSum10, ts: Date.now() + Math.random() };
+        hostState.turnIndex = steps === 0 ? hostState.turnIndex : getNextActiveIndex(hostState.turnIndex, steps);
+        broadcastState(fx);
+        scheduleBotIfNeeded();
+      }
+
+      function processDrawCard(playerId) {
+        const current = hostState.players[hostState.turnIndex];
+        if (!current || current.id !== playerId) return;
+
+        const drawNum = hostState.attackStack > 0 ? hostState.attackStack : 1;
+        hostState.attackStack = 0;
+        const prevLen = current.hand.length;
+        drawCardsForPlayer(current, drawNum);
+        const drawnCards = current.hand.slice(prevLen);
+
+        let fx = {
+          text: drawNum > 1 ? `💥 ${current.name} +${drawNum}장 드로우!` : '',
+          shake: drawNum > 1,
+          sound: drawNum > 1 ? 'boom' : 'swipe'
+        };
+        if (current.eliminated) fx = { text: `💀 ${current.name} 16장 파산 탈락!`, shake: true, sound: 'boom' };
+
+        const alive = hostState.players.filter(p => !p.eliminated);
+        if (alive.length <= 1) {
+          hostState.winnerId = alive[0] ? alive[0].id : null;
+          finishGameByHost();
+          return;
+        }
+
+        hostState.lastAction = { type: 'DRAW', playerId, count: drawNum, cards: drawnCards, ts: Date.now() + Math.random() };
+        hostState.turnIndex = getNextActiveIndex(hostState.turnIndex, 1);
+        broadcastState(fx);
+        scheduleBotIfNeeded();
+      }
+
+      function finishGameByHost() {
+        clearTimeout(botTimer);
+        hostState.phase = 'WIN';
+        hostState.rankings = hostState.players.slice().sort((a, b) => {
+          if (a.id === hostState.winnerId) return -1;
+          if (b.id === hostState.winnerId) return 1;
+          if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
+          return a.hand.length - b.hand.length;
+        }).map(p => ({ name: p.name, avatar: p.avatar, handCount: p.hand.length, eliminated: p.eliminated }));
+        broadcastState({ text: '🏆 게임 종료!', shake: false, sound: 'win' });
+      }
+
+      function scheduleBotIfNeeded() {
+        clearTimeout(botTimer);
+        if (!isHost || hostState.phase !== 'PLAYING') return;
+        const current = hostState.players[hostState.turnIndex];
+        if (!current || !current.isBot || current.eliminated) return;
+
+        botTimer = setTimeout(() => {
+          const topCard = hostState.discard[hostState.discard.length - 1];
+          const playable = current.hand.filter(c => checkPlayable(c, topCard, hostState.activeColor, hostState.attackStack).ok);
+
+          if (playable.length > 0) {
+            playable.sort((a, b) => {
+              const ca = checkPlayable(a, topCard, hostState.activeColor, hostState.attackStack);
+              const cb = checkPlayable(b, topCard, hostState.activeColor, hostState.attackStack);
+              return (cb.isSum10 ? 2 : 0) - (ca.isSum10 ? 2 : 0);
+            });
+            const pick = playable[0];
+            const colorCounts = { red: 0, blue: 0, yellow: 0, green: 0 };
+            current.hand.forEach(c => { if (colorCounts[c.color] !== undefined) colorCounts[c.color]++; });
+            const bestColor = Object.entries(colorCounts).sort((a, b) => b[1] - a[1])[0][0];
+            processPlayCard(current.id, pick.id, bestColor);
+          } else {
+            processDrawCard(current.id);
+          }
+        }, 950);
+      }
+
+      /* ======================================================================
+         9. QR 코드 URL 생성 & UI 반영
+         ====================================================================== */
+      function getShareableUrl(code) {
+        const isSandbox = window.location.protocol === 'blob:'
+          || window.location.protocol === 'file:'
+          || window.location.origin === 'null'
+          || window.self !== window.top;
+        const base = isSandbox ? GOOGLE_SITES_URL : (window.location.origin + window.location.pathname);
+        return `${base}?room=${code}`;
+      }
+
+      function renderLobbyQR(code) {
+        qrCodeBox.innerHTML = '';
+        const url = getShareableUrl(code);
+        if (typeof window.QRCode !== 'undefined') {
+          try {
+            new window.QRCode(qrCodeBox, {
+              text: url,
+              width: 92,
+              height: 92,
+              colorDark: '#061814',
+              colorLight: '#ffffff',
+              correctLevel: window.QRCode.CorrectLevel.M
+            });
+            return;
+          } catch (e) {}
+        }
+        qrCodeBox.innerHTML = '<span style="color:#0f172a; font-size:0.72rem; font-weight:900;">QR<br/>오프라인</span>';
+      }
+
+      function renderCardElement(card) {
+        const el = document.createElement('div');
+        const isWild = card.color === 'wild';
+        el.className = `game-card card-${card.color}`;
+
+        let center = '', corner = '', sub = '';
+        if (card.type === 'num') { center = String(card.value); corner = String(card.value); }
+        else if (card.type === 'attack') { center = '⚡'; corner = '+2'; sub = '공격 +2'; }
+        else if (card.type === 'uturn') { center = '🔄'; corner = '↺'; sub = '유턴'; }
+        else if (card.type === 'manhole') { center = '🕳️'; corner = '방어'; sub = '맨홀'; }
+        else if (card.type === 'rainbow') { center = '🌈'; corner = '★'; sub = '무지개'; }
+        else if (card.type === 'boom') { center = '💣'; corner = '+3'; sub = '폭탄 +3'; }
+
+        const innerHTML = `
+          <span class="card-corner-tl">${corner}</span>
+          <span class="card-center-val">${center}</span>
+          ${sub ? `<span class="card-sub-label">${sub}</span>` : ''}
+          <span class="card-corner-br">${corner}</span>
+        `;
+
+        if (isWild) {
+          const inner = document.createElement('div');
+          inner.className = 'card-wild-inner';
+          inner.innerHTML = innerHTML;
+          el.appendChild(inner);
+        } else {
+          el.innerHTML = innerHTML;
+        }
+        return el;
+      }
+
+      function showOnlyScreen(target) {
+        [homeScreen, joinScreen, lobbyScreen, shuffleScreen, gameScreen].forEach(s => s.classList.add('hidden'));
+        target.classList.remove('hidden');
+      }
+
+      function applyViewState(s, fx) {
+        viewState = s;
+        if (fx) showFxBanner(fx.text, fx.shake, fx.sound);
+
+        if (s.phase === 'HOME') {
+          showOnlyScreen(homeScreen);
+          winModal.classList.add('hidden');
+          gridOverlay.classList.add('hidden');
+          Confetti.stop();
+          return;
+        }
+
+        if (s.phase === 'LOBBY') {
+          showOnlyScreen(lobbyScreen);
+          lobbyRoomCode.textContent = (s.roomCode || '0000').split('').join(' ');
+          renderLobbyQR(s.roomCode || '0000');
+
+          lobbyPlayerList.innerHTML = '';
+          s.players.forEach(p => {
+            const row = document.createElement('div');
+            row.className = 'lobby-player';
+            row.innerHTML = `
+              <span>${p.avatar} ${p.name}</span>
+              <span class="badge-pill">${p.isHost ? '방장' : (p.isBot ? 'AI 봇' : '친구')}</span>
+            `;
+            lobbyPlayerList.appendChild(row);
+          });
+
+          const hasBot = s.players.some(p => p.isBot);
+          hostLobbyControls.classList.toggle('hidden', !isHost);
+          guestWaitMsg.classList.toggle('hidden', isHost);
+          btnAddBot.disabled = s.players.length >= 4;
+          btnRemoveBot.disabled = !hasBot;
+          btnStartShuffle.disabled = s.players.length < 2;
+          return;
+        }
+
+        if (s.phase === 'SHUFFLE') {
+          showOnlyScreen(shuffleScreen);
+          shuffleProgressBar.style.width = `${s.shufflePct}%`;
+          shufflePctText.textContent = `${s.shufflePct}%`;
+          return;
+        }
+
+        // PLAYING / WIN
+        showOnlyScreen(gameScreen);
+        gameRoomPill.textContent = s.isSoloMode ? '⚡ AI 연습' : `🏠 방 ${s.roomCode}`;
+        dirPill.textContent = s.direction === 1 ? '↻ 시계방향' : '↺ 반시계';
+
+        const currentTurnPlayer = s.players[s.turnIndex];
+        const isMyTurn = s.phase === 'PLAYING' && currentTurnPlayer && currentTurnPlayer.id === s.myId;
+
+        turnStatusBar.className = 'turn-status-bar' + (isMyTurn ? ' my-turn' : '');
+        turnStatusBar.textContent = isMyTurn
+          ? '🔥 내 차례! 카드를 문질러 위로 밀거나 두 번 터치'
+          : `⏳ ${currentTurnPlayer ? currentTurnPlayer.name : ''} 차례...`;
+
+        if (s.attackStack > 0) {
+          attackBadge.textContent = `💥 누적 공격 +${s.attackStack}장!`;
+          attackBadge.classList.remove('hidden');
+        } else {
+          attackBadge.classList.add('hidden');
+        }
+
+        // 상대방 좌석
+        opponentsRow.innerHTML = '';
+        s.players.filter(p => p.id !== s.myId).forEach(p => {
+          const card = document.createElement('div');
+          const isTurn = currentTurnPlayer && currentTurnPlayer.id === p.id;
+          card.className = 'opp-card' + (isTurn ? ' active-turn' : '') + (p.eliminated ? ' eliminated' : '');
+          card.dataset.playerId = p.id;
+          card.innerHTML = `
+            <div class="opp-name">${p.avatar} ${p.name}</div>
+            <div class="opp-meta">
+              <span style="${p.handCount >= 12 ? 'color:#f87171;' : ''}">🃏 ${p.handCount}장</span>
+              ${p.saidBoom ? '<span style="color:#fde047;">🔥붐!</span>' : ''}
+              ${p.eliminated ? '<span style="color:#f87171;">💀파산</span>' : ''}
+            </div>
+          `;
+          if (!p.eliminated && p.handCount === 1 && !p.saidBoom && s.phase === 'PLAYING') {
+            const catchBtn = document.createElement('button');
+            catchBtn.className = 'catch-btn';
+            catchBtn.textContent = '🚨 잡았다!';
+            catchBtn.onclick = () => sendToHost({ type: 'CATCH_BOOM', targetId: p.id });
+            card.appendChild(catchBtn);
+          }
+          opponentsRow.appendChild(card);
+        });
+
+        // 뽑기 덱 3D 두께
+        drawCountText.textContent = `${s.deckCount}장`;
+        drawPile.classList.toggle('can-draw', isMyTurn);
+        updateDrawDeckThickness(s.deckCount, isMyTurn);
+
+        // 버림 더미 3D 스택
+        const pendingPlayAnim = s.lastAction && s.lastAction.type === 'PLAY' && s.lastAction.ts !== lastProcessedActionTs;
+        renderDiscardStack(s.discardStack || (s.topCard ? [s.topCard] : []), s.discardCount || 1, pendingPlayAnim);
+
+        const ringHex = COLOR_HEX[s.activeColor] || '#fbbf24';
+        activeColorRing.style.borderColor = ringHex;
+        activeColorRing.style.boxShadow = `0 0 18px ${ringHex}88`;
+
+        // 붐! 버튼
+        const showBoomBtn = s.phase === 'PLAYING' && s.myHand.length > 0 && s.myHand.length <= 2 && !s.mySaidBoom;
+        btnBoomCall.classList.toggle('hidden', !showBoomBtn);
+
+        // 부채꼴 손패 & 플로팅 배지 렌더링
+        renderFanHand(isMyTurn);
+        if (handUX.gridOpen) renderGridOverlay(isMyTurn);
+
+        // 물리 비행 애니메이션
+        if (s.lastAction && s.lastAction.ts !== lastProcessedActionTs) {
+          lastProcessedActionTs = s.lastAction.ts;
+          triggerPhysicalActionAnim(s.lastAction);
+        }
+
+        // 승리 모달
+        if (s.phase === 'WIN') {
+          gridOverlay.classList.add('hidden');
+          handUX.gridOpen = false;
+          const winner = s.players.find(p => p.id === s.winnerId);
+          winTitle.textContent = winner && winner.id === s.myId ? '🎉 내가 승리했습니다!' : `🏆 ${winner ? winner.name : ''} 승리!`;
+          winSub.textContent = '짜릿한 한 판 승부였습니다!';
+          winRankList.innerHTML = s.rankings.map((r, i) => `
+            <div class="lobby-player" style="padding:8px 12px; font-size:0.84rem;">
+              <span>${i + 1}위 · ${r.avatar} ${r.name}</span>
+              <span>${r.eliminated ? '💀 파산' : `🃏 ${r.handCount}장`}</span>
+            </div>
+          `).join('');
+          winModal.classList.remove('hidden');
+          Confetti.start();
+        } else {
+          winModal.classList.add('hidden');
+        }
+      }
+
+      /* ======================================================================
+         10. 부채꼴 손패 렌더링 + Scrub / Flick-Up / Two-Tap 인터랙션
+         ====================================================================== */
+      function getSortedEvaluatedHand() {
+        const s = viewState;
+        const hand = (s && s.myHand) ? s.myHand : [];
+        const evaluated = hand.map(card => ({
+          card,
+          check: checkPlayable(card, s.topCard, s.activeColor, s.attackStack)
+        }));
+        const playableCount = evaluated.filter(e => e.check.ok).length;
+
+        let list = handUX.filterPlayable ? evaluated.filter(e => e.check.ok) : evaluated.slice();
+        const colorOrder = { red: 1, blue: 2, yellow: 3, green: 4, wild: 5 };
+
+        list.sort((a, b) => {
+          if (handUX.sortMode === 0) {
+            if (a.check.ok !== b.check.ok) return a.check.ok ? -1 : 1;
+            if (a.check.isSum10 !== b.check.isSum10) return a.check.isSum10 ? -1 : 1;
+          }
+          if (handUX.sortMode === 2) {
+            if (a.card.value !== b.card.value) return a.card.value - b.card.value;
+            return colorOrder[a.card.color] - colorOrder[b.card.color];
+          }
+          if (colorOrder[a.card.color] !== colorOrder[b.card.color]) {
+            return colorOrder[a.card.color] - colorOrder[b.card.color];
+          }
+          return a.card.value - b.card.value;
+        });
+
+        return { list, playableCount, totalCount: hand.length };
+      }
+
+      function renderFanHand(isMyTurn) {
+        const { list, playableCount, totalCount } = getSortedEvaluatedHand();
+
+        // 좌하단 파산 게이지 & 우측 플로팅 아이콘 배지
+        bankruptBadge.textContent = `🃏 ${totalCount}/${BANKRUPT_LIMIT}`;
+        bankruptBadge.className = 'floating-left-badge' + (totalCount >= 14 ? ' danger' : (totalCount >= 11 ? ' warn' : ''));
+        playableCountBadge.textContent = String(playableCount);
+        btnFloatFilter.classList.toggle('active', handUX.filterPlayable);
+        btnFloatGrid.classList.toggle('active', handUX.gridOpen);
+
+        // 선택된 카드 유효성 검사
+        if (!list.some(e => e.card.id === handUX.selectedCardId)) {
+          handUX.selectedCardId = null;
+        }
+        const selEntry = list.find(e => e.card.id === handUX.selectedCardId);
+        const showMicroHint = Boolean(selEntry && isMyTurn && selEntry.check.ok);
+        selectedMicroHint.classList.toggle('hidden', !showMicroHint);
+
+        // 기존 카드 DOM 제거 (microHint 유지)
+        fanStage.querySelectorAll('.fan-card, .fan-empty-msg').forEach(n => n.remove());
+
+        if (list.length === 0) {
+          handUX.renderedList = [];
+          const msg = document.createElement('div');
+          msg.className = 'fan-empty-msg';
+          msg.style.cssText = 'position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:0.84rem; font-weight:800;';
+          msg.textContent = handUX.filterPlayable ? '낼 수 있는 카드가 없어요! 뽑기 덱을 눌러주세요.' : '카드가 없습니다.';
+          fanStage.appendChild(msg);
+          return;
+        }
+
+        // 부채꼴 동적 기하학 계산 (360px 좁은 화면에서도 좌우/하단 절대 잘림 없음)
+        const stageW = Math.min(window.innerWidth, 500);
+        const n = list.length;
+        const maxSpread = Math.max(120, stageW - 96);
+        const stepX = n > 1 ? Math.min(46, maxSpread / (n - 1)) : 0;
+        const maxAngle = Math.min(26, Math.max(0, (n - 1) * 3.2));
+        const arcDrop = Math.min(24, Math.max(0, (n - 1) * 2.2));
+
+        handUX.renderedList = list.map((item, idx) => {
+          const t = n > 1 ? (idx / (n - 1)) * 2 - 1 : 0; // -1 .. +1
+          const baseX = (idx - (n - 1) / 2) * stepX;
+          const baseY = t * t * arcDrop;
+          const baseAngle = t * maxAngle;
+
+          const cardEl = document.createElement('div');
+          cardEl.className = 'fan-card' + (isMyTurn ? (item.check.ok ? ' playable' : ' not-playable') : '');
+          cardEl.dataset.idx = String(idx);
+          cardEl.dataset.cardId = item.card.id;
+
+          if (isMyTurn && item.check.isSum10) {
+            const b = document.createElement('span');
+            b.className = 'card-badge badge-sum10';
+            b.textContent = '합 10!';
+            cardEl.appendChild(b);
+          } else if (isMyTurn && item.check.isDefend) {
+            const b = document.createElement('span');
+            b.className = 'card-badge badge-defend';
+            b.textContent = '방어!';
+            cardEl.appendChild(b);
+          }
+
+          cardEl.appendChild(renderCardElement(item.card));
+          fanStage.appendChild(cardEl);
+
+          return { ...item, idx, baseX, baseY, baseAngle, el: cardEl };
+        });
+
+        applyFanTransforms();
+      }
+
+      // 포커스/선택/인접 카드 벌어짐(±10px) 반영
+      function applyFanTransforms(dragIdx = -1, dragDx = 0, dragDy = 0) {
+        const activeIdx = dragIdx >= 0
+          ? dragIdx
+          : (handUX.focusedIndex >= 0
+            ? handUX.focusedIndex
+            : handUX.renderedList.findIndex(r => r.card.id === handUX.selectedCardId));
+
+        handUX.renderedList.forEach((item, idx) => {
+          const isSelected = item.card.id === handUX.selectedCardId;
+          const isFocused = idx === handUX.focusedIndex;
+          const isDragging = idx === dragIdx;
+
+          item.el.classList.toggle('focused', isFocused);
+          item.el.classList.toggle('selected', isSelected);
+          item.el.classList.toggle('is-dragging', isDragging);
+
+          if (isDragging) {
+            item.el.style.zIndex = '200';
+            item.el.style.transform = `translate3d(${item.baseX + dragDx}px, ${item.baseY - 30 + dragDy}px, 0) scale(1.12) rotate(0deg)`;
+            return;
+          }
+
+          if (isFocused || isSelected) {
+            item.el.style.zIndex = '120';
+            const popY = isFocused ? -32 : -28;
+            const sc = isFocused ? 1.12 : 1.1;
+            item.el.style.transform = `translate3d(${item.baseX}px, ${item.baseY + popY}px, 0) scale(${sc}) rotate(0deg)`;
+            return;
+          }
+
+          let partOffset = 0;
+          if (activeIdx >= 0) {
+            if (idx === activeIdx - 1) partOffset = -11;
+            else if (idx === activeIdx + 1) partOffset = 11;
+          }
+
+          item.el.style.zIndex = String(10 + idx);
+          item.el.style.transform = `translate3d(${item.baseX + partOffset}px, ${item.baseY}px, 0) rotate(${item.baseAngle}deg)`;
+        });
+      }
+
+      // 손가락 X 좌표로 부채꼴 내 가장 가까운 카드 인덱스 계산
+      function getFanIndexAtClientX(clientX) {
+        if (handUX.renderedList.length === 0) return -1;
+        const stageRect = fanStage.getBoundingClientRect();
+        const centerX = stageRect.left + stageRect.width / 2;
+        const relX = clientX - centerX;
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < handUX.renderedList.length; i++) {
+          const d = Math.abs(handUX.renderedList[i].baseX - relX);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        return bestIdx;
+      }
+
+      // 제로-충돌 통합 포인터 핸들러 (Scrub + Flick-Up + Two-Tap)
+      const fanPointer = {
+        active: false,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        startTime: 0,
+        mode: 'idle', // idle | scrub | throw
+        activeIdx: -1,
+        prevSelectedIdOnDown: null
+      };
+
+      fanStage.addEventListener('pointerdown', (e) => {
+        if (handUX.renderedList.length === 0) return;
+        const idx = getFanIndexAtClientX(e.clientX);
+        if (idx < 0) return;
+
+        fanStage.setPointerCapture(e.pointerId);
+        fanPointer.active = true;
+        fanPointer.pointerId = e.pointerId;
+        fanPointer.startX = e.clientX;
+        fanPointer.startY = e.clientY;
+        fanPointer.startTime = performance.now();
+        fanPointer.mode = 'idle';
+        fanPointer.activeIdx = idx;
+        fanPointer.prevSelectedIdOnDown = handUX.selectedCardId;
+
+        handUX.focusedIndex = idx;
+        SFX.playTick();
+        applyFanTransforms();
+      });
+
+      fanStage.addEventListener('pointermove', (e) => {
+        if (!fanPointer.active || e.pointerId !== fanPointer.pointerId) return;
+        const dx = e.clientX - fanPointer.startX;
+        const dy = e.clientY - fanPointer.startY;
+
+        if (fanPointer.mode === 'idle') {
+          if (dy < -16 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+            fanPointer.mode = 'throw';
+          } else if (Math.abs(dx) > 10) {
+            fanPointer.mode = 'scrub';
+          }
+        }
+
+        if (fanPointer.mode === 'scrub') {
+          // 문지르는 중에도 갑자기 위로 확 밀면 던지기 모드로 전환
+          if (dy < -42) {
+            fanPointer.mode = 'throw';
+            fanPointer.startX = e.clientX;
+            fanPointer.startY = e.clientY;
+            fanPointer.startTime = performance.now();
+          } else {
+            const newIdx = getFanIndexAtClientX(e.clientX);
+            if (newIdx !== fanPointer.activeIdx && newIdx >= 0) {
+              fanPointer.activeIdx = newIdx;
+              handUX.focusedIndex = newIdx;
+              SFX.playTick();
+              applyFanTransforms();
+            }
+          }
+        }
+
+        if (fanPointer.mode === 'throw') {
+          const pullX = e.clientX - fanPointer.startX;
+          const pullY = Math.min(20, e.clientY - fanPointer.startY);
+          applyFanTransforms(fanPointer.activeIdx, pullX * 0.45, pullY);
+        }
+      });
+
+      function handleFanPointerEnd(e) {
+        if (!fanPointer.active || e.pointerId !== fanPointer.pointerId) return;
+        const item = handUX.renderedList[fanPointer.activeIdx];
+        const dy = e.clientY - fanPointer.startY;
+        const dt = Math.max(1, performance.now() - fanPointer.startTime);
+        const velocityY = dy / dt; // px/ms (음수가 위쪽)
+
+        const mode = fanPointer.mode;
+        const prevSelectedId = fanPointer.prevSelectedIdOnDown;
+        fanPointer.active = false;
+        fanPointer.pointerId = null;
+        handUX.focusedIndex = -1;
+
+        if (!item) { applyFanTransforms(); return; }
+
+        const isMyTurn = viewState && viewState.phase === 'PLAYING'
+          && viewState.players[viewState.turnIndex]?.id === viewState.myId;
+
+        // 1) 위로 휙 던지기 (Flick-Up)
+        if (mode === 'throw' && (dy < -48 || velocityY < -0.55)) {
+          if (isMyTurn && item.check.ok) {
+            submitCardAction(item.card, item.el);
+          } else {
+            applyFanTransforms();
+            item.el.classList.remove('spring-reject');
+            void item.el.offsetWidth;
+            item.el.classList.add('spring-reject');
+            showToast(isMyTurn ? '지금은 낼 수 없는 카드예요!' : '아직 내 차례가 아닙니다!');
+          }
+          return;
+        }
+
+        // 2) 단순 터치 (Two-Tap: 1회 선택 -> 2회 제출)
+        if (mode === 'idle') {
+          if (prevSelectedId === item.card.id) {
+            if (isMyTurn && item.check.ok) {
+              submitCardAction(item.card, item.el);
+            } else {
+              handUX.selectedCardId = null;
+              selectedMicroHint.classList.add('hidden');
+              applyFanTransforms();
+              showToast(isMyTurn ? '지금은 낼 수 없는 카드예요!' : '아직 내 차례가 아닙니다!');
+            }
+          } else {
+            handUX.selectedCardId = item.card.id;
+            selectedMicroHint.classList.toggle('hidden', !(isMyTurn && item.check.ok));
+            applyFanTransforms();
+          }
+          return;
+        }
+
+        // 3) 문지르기(scrub) 후 손 떼면 해당 카드 선택 유지
+        handUX.selectedCardId = item.card.id;
+        selectedMicroHint.classList.toggle('hidden', !(isMyTurn && item.check.ok));
+        applyFanTransforms();
+      }
+
+      fanStage.addEventListener('pointerup', handleFanPointerEnd);
+      fanStage.addEventListener('pointercancel', handleFanPointerEnd);
+
+      // 빈 테이블 터치 시 선택 해제
+      tableCenter.addEventListener('click', (e) => {
+        if (e.target === tableCenter && handUX.selectedCardId) {
+          handUX.selectedCardId = null;
+          selectedMicroHint.classList.add('hidden');
+          applyFanTransforms();
+        }
+      });
+
+      function submitCardAction(card, sourceEl) {
+        if (sourceEl) {
+          const r = sourceEl.getBoundingClientRect();
+          lastPlayedLocalRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+          lastPlayedLocalCardId = card.id;
+        }
+        handUX.selectedCardId = null;
+        handUX.focusedIndex = -1;
+        selectedMicroHint.classList.add('hidden');
+        gridOverlay.classList.add('hidden');
+        handUX.gridOpen = false;
+
+        if (card.type === 'rainbow' || card.type === 'boom') {
+          pendingColorCardId = card.id;
+          colorModal.classList.remove('hidden');
+        } else {
+          sendToHost({ type: 'PLAY_CARD', cardId: card.id });
+        }
+      }
+
+      // 전체보기 그리드 오버레이 렌더링
+      function renderGridOverlay(isMyTurn) {
+        const { list } = getSortedEvaluatedHand();
+        gridOverlayCards.innerHTML = '';
+        list.forEach(({ card, check }) => {
+          const item = document.createElement('div');
+          item.className = 'grid-card-item'
+            + (isMyTurn && !check.ok ? ' not-playable' : '')
+            + (handUX.selectedCardId === card.id ? ' selected' : '');
+          item.appendChild(renderCardElement(card));
+          item.addEventListener('click', () => {
+            if (!isMyTurn || !check.ok) {
+              showToast(isMyTurn ? '지금은 낼 수 없는 카드예요!' : '내 차례가 아닙니다!');
+              return;
+            }
+            if (handUX.selectedCardId === card.id) {
+              submitCardAction(card, item);
+            } else {
+              handUX.selectedCardId = card.id;
+              SFX.playTick();
+              renderGridOverlay(isMyTurn);
+            }
+          });
+          gridOverlayCards.appendChild(item);
+        });
+      }
+
+      /* ======================================================================
+         11. 3D 스택 & 물리 비행 애니메이션
+         ====================================================================== */
+      function getCardStackPose(cardId) {
+        let h = 2166136261;
+        for (let i = 0; i < cardId.length; i++) {
+          h ^= cardId.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return {
+          rot: (Math.abs(h) % 21) - 10,
+          ox: (Math.abs(h >> 4) % 9) - 4,
+          oy: (Math.abs(h >> 8) % 9) - 4
+        };
+      }
+
+      function updateDrawDeckThickness(count, canDraw) {
+        const layers = Math.min(7, Math.ceil(count / 10));
+        const shadows = [];
+        for (let i = 1; i <= layers; i++) {
+          shadows.push(`${-i * 1.1}px ${i * 1.3}px 0 ${i % 2 === 0 ? '#334155' : '#1e293b'}`);
+        }
+        shadows.push(`${-layers * 1.4 - 2}px ${layers * 1.6 + 4}px 14px rgba(0,0,0,0.55)`);
+        if (canDraw) shadows.push('0 0 18px rgba(251, 191, 36, 0.48)');
+        drawPile.style.boxShadow = shadows.join(', ');
+      }
+
+      function renderDiscardStack(stackCards, totalCount, hideTopForAnim) {
+        discardCardSlot.innerHTML = '';
+        const baseThickness = Math.min(8, Math.floor(totalCount / 4));
+
+        stackCards.forEach((card, idx) => {
+          const isTop = idx === stackCards.length - 1;
+          const pose = getCardStackPose(card.id);
+          const layer = document.createElement('div');
+          layer.className = 'discard-stack-layer' + (isTop ? ' stack-top' : '') + (isTop && hideTopForAnim ? ' awaiting-land' : '');
+          layer.style.zIndex = String(idx + 1);
+          layer.style.transform = `translate3d(${pose.ox}px, ${pose.oy - idx * 0.6}px, 0) rotate(${pose.rot}deg)`;
+
+          const cardEl = renderCardElement(card);
+          if (idx === 0 && baseThickness > 0) {
+            const edgeShadows = [];
+            for (let t = 1; t <= baseThickness; t++) {
+              edgeShadows.push(`0 ${t * 1.2}px 0 rgba(203, 213, 225, ${0.4 - t * 0.03})`);
+            }
+            edgeShadows.push(`0 ${baseThickness * 1.4 + 6}px 16px rgba(0,0,0,0.55)`);
+            cardEl.style.boxShadow = edgeShadows.join(', ');
+          }
+          layer.appendChild(cardEl);
+          discardCardSlot.appendChild(layer);
+        });
+      }
+
+      function triggerLandingImpact(card, isSum10) {
+        const topLayer = discardCardSlot.querySelector('.discard-stack-layer.stack-top');
+        if (topLayer) topLayer.classList.remove('awaiting-land');
+
+        discardCardSlot.classList.remove('stack-recoil');
+        void discardCardSlot.offsetWidth;
+        discardCardSlot.classList.add('stack-recoil');
+        SFX.playSlap();
+
+        const ripple = document.createElement('div');
+        ripple.className = 'landing-ripple'
+          + (isSum10 ? ' sum10' : '')
+          + ((card && (card.type === 'boom' || card.type === 'attack')) ? ' boom' : '');
+        if (card && COLOR_HEX[card.color] && !isSum10 && card.type !== 'boom') {
+          ripple.style.borderColor = COLOR_HEX[card.color];
+        }
+        discardCardSlot.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 440);
+      }
+
+      function getTargetSeatRect(playerId) {
+        if (playerId === myId) {
+          const r = fanStage.getBoundingClientRect();
+          return { left: r.left + r.width / 2 - 39, top: r.top + 24, width: 78, height: 112 };
+        }
+        const seat = opponentsRow.querySelector(`.opp-card[data-player-id="${playerId}"]`);
+        if (seat) {
+          const r = seat.getBoundingClientRect();
+          return { left: r.left + r.width / 2 - 39, top: r.top + r.height / 2 - 56, width: 78, height: 112 };
+        }
+        return { left: window.innerWidth / 2 - 39, top: 40, width: 78, height: 112 };
+      }
+
+      function spawnFlyingCard(card, startFaceDown) {
+        const wrap = document.createElement('div');
+        wrap.className = 'flying-card-wrap';
+        const inner = document.createElement('div');
+        inner.className = 'flying-card-3d';
+
+        const front = document.createElement('div');
+        front.className = 'flying-face';
+        if (card) front.appendChild(renderCardElement(card));
+
+        const back = document.createElement('div');
+        back.className = 'flying-face flying-face-back';
+        back.textContent = '💣';
+
+        inner.appendChild(front);
+        inner.appendChild(back);
+        if (startFaceDown) inner.style.transform = 'rotateY(180deg)';
+        wrap.appendChild(inner);
+        animLayer.appendChild(wrap);
+        return { wrap, inner };
+      }
+
+      function triggerPhysicalActionAnim(action) {
+        if (action.type === 'PLAY' && action.card) {
+          const isLocal = action.playerId === myId;
+          const destRect = discardCardSlot.getBoundingClientRect();
+          const pose = getCardStackPose(action.card.id);
+          const toX = destRect.left + pose.ox;
+          const toY = destRect.top + pose.oy;
+
+          let fromRect;
+          if (isLocal && lastPlayedLocalRect && lastPlayedLocalCardId === action.card.id) {
+            fromRect = lastPlayedLocalRect;
+            lastPlayedLocalRect = null;
+            lastPlayedLocalCardId = null;
+          } else {
+            fromRect = getTargetSeatRect(action.playerId);
+          }
+
+          const { wrap, inner } = spawnFlyingCard(action.card, !isLocal);
+          const midX = (fromRect.left + toX) / 2 + (isLocal ? 18 : -18);
+          const midY = Math.min(fromRect.top, toY) - 42;
+
+          const anim = wrap.animate([
+            { transform: `translate3d(${fromRect.left}px, ${fromRect.top}px, 0) scale(${isLocal ? 1 : 0.55}) rotate(${isLocal ? -8 : 12}deg)` },
+            { transform: `translate3d(${midX}px, ${midY}px, 0) scale(1.18) rotate(${pose.rot * 0.6}deg)`, offset: 0.48 },
+            { transform: `translate3d(${toX}px, ${toY}px, 0) scale(1) rotate(${pose.rot}deg)` }
+          ], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+
+          if (!isLocal) {
+            inner.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }],
+              { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+          }
+
+          anim.onfinish = () => {
+            wrap.remove();
+            triggerLandingImpact(action.card, action.isSum10);
+          };
+          return;
+        }
+
+        if (action.type === 'DRAW') {
+          const deckRect = drawPile.getBoundingClientRect();
+          const destRect = getTargetSeatRect(action.playerId);
+          const isLocal = action.playerId === myId;
+          const count = Math.min(action.count || 1, 6);
+
+          for (let i = 0; i < count; i++) {
+            setTimeout(() => {
+              const cardObj = isLocal && action.cards && action.cards[i] ? action.cards[i] : null;
+              const { wrap, inner } = spawnFlyingCard(cardObj, true);
+              const midX = (deckRect.left + destRect.left) / 2 + (i % 2 === 0 ? -24 : 24);
+              const midY = (deckRect.top + destRect.top) / 2 - 34;
+              SFX.playTick();
+
+              const anim = wrap.animate([
+                { transform: `translate3d(${deckRect.left}px, ${deckRect.top}px, 0) scale(0.95) rotate(-6deg)` },
+                { transform: `translate3d(${midX}px, ${midY}px, 0) scale(1.1) rotate(${(i - 1) * 7}deg)`, offset: 0.5 },
+                { transform: `translate3d(${destRect.left}px, ${destRect.top}px, 0) scale(${isLocal ? 0.96 : 0.48}) rotate(0deg)`, opacity: isLocal ? 1 : 0.25 }
+              ], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+
+              if (isLocal && cardObj) {
+                inner.animate([
+                  { transform: 'rotateY(180deg)' },
+                  { transform: 'rotateY(180deg)', offset: 0.45 },
+                  { transform: 'rotateY(0deg)' }
+                ], { duration: 310, easing: 'ease-out', fill: 'forwards' });
+              }
+              anim.onfinish = () => wrap.remove();
+            }, i * 70);
+          }
+          return;
+        }
+
+        if (action.type === 'DEAL' && viewState && viewState.players) {
+          const deckRect = drawPile.getBoundingClientRect();
+          const players = viewState.players;
+          const totalBurst = Math.min(players.length * 4, 16);
+
+          for (let i = 0; i < totalBurst; i++) {
+            setTimeout(() => {
+              const target = players[i % players.length];
+              const destRect = getTargetSeatRect(target.id);
+              const { wrap } = spawnFlyingCard(null, true);
+              SFX.playTick();
+
+              const anim = wrap.animate([
+                { transform: `translate3d(${deckRect.left}px, ${deckRect.top}px, 0) scale(0.85) rotate(0deg)` },
+                { transform: `translate3d(${destRect.left}px, ${destRect.top}px, 0) scale(0.55) rotate(${(i % 2 === 0 ? 1 : -1) * 18}deg)`, opacity: 0.2 }
+              ], { duration: 270, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+              anim.onfinish = () => wrap.remove();
+            }, i * 48);
+          }
+        }
+      }
+
+      /* ======================================================================
+         12. PeerJS 멀티플레이어 & 버튼 이벤트
+         ====================================================================== */
+      function cleanupNetwork() {
+        clearTimeout(botTimer);
+        guestConns.forEach(c => { try { c.close(); } catch (e) {} });
+        guestConns.clear();
+        if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+        if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+      }
+
+      function initHostPlayers() {
+        myName = (nicknameInput.value || '').trim() || '플레이어';
+        myId = 'host';
+        hostState.players = [{
+          id: myId, name: myName, avatar: AVATARS[0],
+          isHost: true, isBot: false, hand: [], saidBoom: false, eliminated: false
+        }];
+      }
+
+      function addBotToHost() {
+        if (hostState.players.length >= 4) return;
+        const idx = hostState.players.length;
+        hostState.players.push({
+          id: `bot_${Date.now()}_${idx}`,
+          name: BOT_NAMES[(idx - 1) % BOT_NAMES.length],
+          avatar: AVATARS[idx % AVATARS.length],
+          isHost: false, isBot: true, hand: [], saidBoom: false, eliminated: false
+        });
+      }
+
+      // 1) AI와 바로 연습하기
+      document.getElementById('btnInstantAI').addEventListener('click', () => {
+        cleanupNetwork();
+        isHost = true; isSoloMode = true; roomCode = 'SOLO';
+        initHostPlayers(); addBotToHost(); addBotToHost();
+        startShufflePhase();
+      });
+
+      // 2) 방 만들기 (호스트)
+      document.getElementById('btnCreateRoom').addEventListener('click', () => {
+        cleanupNetwork();
+        isHost = true; isSoloMode = false;
+        roomCode = String(Math.floor(1000 + Math.random() * 9000));
+        initHostPlayers();
+        hostState.phase = 'LOBBY';
+        broadcastState();
+
+        if (typeof window.Peer === 'undefined') {
+          showToast('오프라인 상태: AI 봇을 추가해 바로 플레이할 수 있어요!');
+          return;
+        }
+
+        try {
+          peer = new window.Peer(`${PEER_PREFIX}${roomCode}`, PEER_CONFIG);
+          peer.on('open', () => showToast(`방 ${roomCode} 열림! QR이나 코드를 친구에게 보여주세요.`));
+          peer.on('connection', (conn) => {
+            conn.on('data', (data) => {
+              if (data.type === 'JOIN') {
+                if (hostState.phase !== 'LOBBY' || hostState.players.length >= 4) {
+                  conn.send({ type: 'ERROR', msg: '방이 가득 찼거나 이미 게임이 시작되었어요.' });
+                  return;
+                }
+                const pid = `guest_${conn.peer}`;
+                guestConns.set(pid, conn);
+                hostState.players.push({
+                  id: pid, name: data.name || '친구',
+                  avatar: AVATARS[hostState.players.length % AVATARS.length],
+                  isHost: false, isBot: false, hand: [], saidBoom: false, eliminated: false
+                });
+                conn.send({ type: 'JOINED', playerId: pid });
+                broadcastState();
+              } else {
+                handleHostAction(`guest_${conn.peer}`, data);
+              }
+            });
+            conn.on('close', () => {
+              const pid = `guest_${conn.peer}`;
+              guestConns.delete(pid);
+              if (hostState.phase === 'LOBBY') {
+                hostState.players = hostState.players.filter(p => p.id !== pid);
+                broadcastState();
+              }
+            });
+          });
+          peer.on('error', () => showToast('네트워크 연결 제한됨 (AI 봇과 플레이 가능)'));
+        } catch (e) {
+          showToast('오프라인 환경: AI 봇을 추가해 플레이하세요.');
+        }
+      });
+
+      // 3) 방 들어가기 화면 열기 & 연결
+      document.getElementById('btnOpenJoin').addEventListener('click', () => {
+        showOnlyScreen(joinScreen);
+        setTimeout(() => joinCodeInput.focus(), 120);
+      });
+
+      document.getElementById('btnJoinBack').addEventListener('click', () => {
+        cleanupNetwork();
+        showOnlyScreen(homeScreen);
+      });
+
+      document.getElementById('btnJoinSubmit').addEventListener('click', () => {
+        const code = (joinCodeInput.value || '').replace(/\D/g, '').slice(0, 4);
+        if (code.length !== 4) {
+          showToast('4자리 숫자 코드를 입력해주세요!');
+          return;
+        }
+        if (typeof window.Peer === 'undefined') {
+          joinStatusNote.textContent = '⚠️ 인터넷 연결을 확인한 뒤 다시 시도해주세요.';
+          return;
+        }
+        cleanupNetwork();
+        isHost = false; isSoloMode = false; roomCode = code;
+        myName = (nicknameInput.value || '').trim() || '친구';
+        joinStatusNote.textContent = `⏳ 방 ${code}에 연결하는 중...`;
+
+        try {
+          peer = new window.Peer(undefined, PEER_CONFIG);
+          peer.on('open', () => {
+            hostConn = peer.connect(`${PEER_PREFIX}${code}`, { reliable: true });
+            hostConn.on('open', () => hostConn.send({ type: 'JOIN', name: myName }));
+            hostConn.on('data', (data) => {
+              if (data.type === 'JOINED') {
+                myId = data.playerId;
+                showToast('방에 입장했습니다!');
+              } else if (data.type === 'STATE') {
+                applyViewState(data.state, data.fx);
+              } else if (data.type === 'ERROR') {
+                joinStatusNote.textContent = `⚠️ ${data.msg}`;
+                showToast(data.msg);
+              }
+            });
+            hostConn.on('close', () => {
+              showToast('방장과 연결이 끊어졌습니다.');
+              showOnlyScreen(homeScreen);
+            });
+          });
+          peer.on('error', () => {
+            joinStatusNote.textContent = '⚠️ 방을 찾을 수 없어요! 코드를 다시 확인하거나, 학교 Wi-Fi가 막혔다면 모바일 데이터(LTE/5G)로 시도해 보세요.';
+          });
+        } catch (e) {
+          joinStatusNote.textContent = '⚠️ 연결 중 오류가 발생했습니다. 다시 시도해 주세요.';
+        }
+      });
+
+      // 로비 버튼
+      btnAddBot.addEventListener('click', () => {
+        if (!isHost) return;
+        addBotToHost(); SFX.playTick(); broadcastState();
+      });
+
+      btnRemoveBot.addEventListener('click', () => {
+        if (!isHost) return;
+        const lastBotIdx = [...hostState.players].reverse().findIndex(p => p.isBot);
+        if (lastBotIdx !== -1) {
+          const realIdx = hostState.players.length - 1 - lastBotIdx;
+          hostState.players.splice(realIdx, 1);
+          SFX.playTick(); broadcastState();
+        }
+      });
+
+      btnStartShuffle.addEventListener('click', () => {
+        if (!isHost || hostState.players.length < 2) return;
+        startShufflePhase();
+      });
+
+      document.getElementById('btnCopyLink').addEventListener('click', () => {
+        const tmp = document.createElement('input');
+        tmp.value = getShareableUrl(roomCode);
+        document.body.appendChild(tmp);
+        tmp.select();
+        try { document.execCommand('copy'); showToast('게임방 링크가 복사되었습니다!'); } catch (e) {}
+        tmp.remove();
+      });
+
+      document.getElementById('btnLeaveLobby').addEventListener('click', () => {
+        cleanupNetwork();
+        hostState.phase = 'HOME';
+        showOnlyScreen(homeScreen);
+      });
+
+      // 셔플 터치 버튼
+      btnShuffleTap.addEventListener('click', () => {
+        btnShuffleTap.classList.add('tapped');
+        setTimeout(() => btnShuffleTap.classList.remove('tapped'), 90);
+        const rect = btnShuffleTap.getBoundingClientRect();
+        const { wrap } = spawnFlyingCard(null, true);
+        const side = Math.random() > 0.5 ? 1 : -1;
+        const anim = wrap.animate([
+          { transform: `translate3d(${rect.left + 26}px, ${rect.top + 36}px, 0) scale(0.95) rotate(0deg)` },
+          { transform: `translate3d(${rect.left + 26 + side * 75}px, ${rect.top + 10}px, 0) scale(1.05) rotate(${side * 24}deg)`, offset: 0.5 },
+          { transform: `translate3d(${rect.left + 26}px, ${rect.top + 36}px, 0) scale(0.9) rotate(0deg)`, opacity: 0.2 }
+        ], { duration: 240, easing: 'ease-out' });
+        anim.onfinish = () => wrap.remove();
+        sendToHost({ type: 'SHUFFLE_TAP' });
+      });
+
+      // 게임 테이블 & 플로팅 아이콘 버튼
+      drawPile.addEventListener('click', () => {
+        if (!viewState || viewState.phase !== 'PLAYING') return;
+        const cur = viewState.players[viewState.turnIndex];
+        if (!cur || cur.id !== viewState.myId) { showToast('내 차례가 아닙니다!'); return; }
+        sendToHost({ type: 'DRAW_CARD' });
+      });
+
+      btnBoomCall.addEventListener('click', () => sendToHost({ type: 'CALL_BOOM' }));
+
+      btnFloatFilter.addEventListener('click', () => {
+        handUX.filterPlayable = !handUX.filterPlayable;
+        SFX.playTick();
+        showToast(handUX.filterPlayable ? '✨ 낼 수 있는 카드만 보기 켜짐' : '전체 카드 보기');
+        if (viewState) renderFanHand(viewState.players[viewState.turnIndex]?.id === viewState.myId);
+      });
+
+      btnFloatSort.addEventListener('click', () => {
+        handUX.sortMode = (handUX.sortMode + 1) % 3;
+        SFX.playTick();
+        showToast(`⇅ 정렬: ${SORT_LABELS[handUX.sortMode]}`);
+        if (viewState) renderFanHand(viewState.players[viewState.turnIndex]?.id === viewState.myId);
+      });
+
+      btnFloatGrid.addEventListener('click', () => {
+        handUX.gridOpen = !handUX.gridOpen;
+        gridOverlay.classList.toggle('hidden', !handUX.gridOpen);
+        btnFloatGrid.classList.toggle('active', handUX.gridOpen);
+        if (handUX.gridOpen && viewState) {
+          renderGridOverlay(viewState.players[viewState.turnIndex]?.id === viewState.myId);
+        }
+      });
+
+      document.getElementById('btnCloseGrid').addEventListener('click', () => {
+        handUX.gridOpen = false;
+        gridOverlay.classList.add('hidden');
+        btnFloatGrid.classList.remove('active');
+      });
+
+      // 색상 선택 모달
+      document.querySelectorAll('.color-pick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const chosenColor = btn.dataset.color;
+          colorModal.classList.add('hidden');
+          if (pendingColorCardId) {
+            sendToHost({ type: 'PLAY_CARD', cardId: pendingColorCardId, chosenColor });
+            pendingColorCardId = null;
+          }
+        });
+      });
+
+      // 승리 모달, 나가기, 소리, 규칙
+      document.getElementById('btnWinRematch').addEventListener('click', () => {
+        Confetti.stop(); winModal.classList.add('hidden');
+        if (isHost) startShufflePhase();
+        else showToast('방장이 새 게임을 시작하면 자동으로 입장됩니다.');
+      });
+
+      document.getElementById('btnWinHome').addEventListener('click', () => {
+        Confetti.stop(); winModal.classList.add('hidden');
+        cleanupNetwork(); showOnlyScreen(homeScreen);
+      });
+
+      document.getElementById('btnGameExit').addEventListener('click', () => {
+        Confetti.stop(); cleanupNetwork(); showOnlyScreen(homeScreen);
+      });
+
+      const toggleSound = () => {
+        SFX.enabled = !SFX.enabled;
+        document.getElementById('btnHomeSound').textContent = SFX.enabled ? '🔊 효과음 켜짐' : '🔇 효과음 꺼짐';
+        document.getElementById('btnGameSound').textContent = SFX.enabled ? '🔊' : '🔇';
+        if (SFX.enabled) SFX.playTick();
+      };
+      document.getElementById('btnHomeSound').addEventListener('click', toggleSound);
+      document.getElementById('btnGameSound').addEventListener('click', toggleSound);
+
+      document.getElementById('btnHomeRules').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+      document.getElementById('btnGameRules').addEventListener('click', () => rulesModal.classList.remove('hidden'));
+      document.getElementById('btnCloseRules').addEventListener('click', () => rulesModal.classList.add('hidden'));
+
+      window.addEventListener('resize', () => {
+        if (viewState && viewState.phase === 'PLAYING') {
+          renderFanHand(viewState.players[viewState.turnIndex]?.id === viewState.myId);
+        }
+      });
+
+      // URL ?room=XXXX 자동 감지 (QR 코드로 바로 들어왔을 때)
+      window.addEventListener('DOMContentLoaded', () => {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const autoRoom = (params.get('room') || '').replace(/\D/g, '').slice(0, 4);
+          if (autoRoom.length === 4) {
+            joinCodeInput.value = autoRoom;
+            showOnlyScreen(joinScreen);
+            showToast(`방 코드 ${autoRoom}이 자동으로 입력되었습니다!`);
+          }
+        } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>
