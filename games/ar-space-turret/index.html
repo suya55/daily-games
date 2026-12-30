@@ -714,8 +714,44 @@
     }
     .diff-row {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 6px;
+    }
+    .ammo-badge, .elem-badge {
+      font-size: 0.68rem;
+      font-weight: 900;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: rgba(6, 78, 59, 0.72);
+      color: #a7f3d0;
+    }
+    .ammo-badge.low {
+      border-color: rgba(251, 191, 36, 0.8);
+      background: rgba(120, 53, 15, 0.82);
+      color: #fde68a;
+    }
+    .ammo-badge.empty {
+      border-color: rgba(244, 63, 94, 0.95);
+      background: rgba(136, 19, 55, 0.92);
+      color: #fecdd3;
+      animation: coreArrowPulse 0.55s ease-in-out infinite alternate;
+    }
+    .elem-badge {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e0f2fe;
+    }
+    .core-beacon.ammo {
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.96), rgba(16, 185, 129, 0.96));
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.9);
+      color: #022c22;
+    }
+    .core-beacon.elem {
+      background: linear-gradient(135deg, rgba(192, 132, 252, 0.96), rgba(56, 189, 248, 0.96));
+      box-shadow: 0 0 18px rgba(192, 132, 252, 0.9);
+      color: #0f172a;
     }
     .diff-btn {
       padding: 8px 6px;
@@ -964,8 +1000,10 @@
       </div>
 
       <div class="hud-row">
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
           <div id="weaponBadge" class="weapon-tier-badge">LV.1 프리시전 레이저</div>
+          <div id="ammoBadge" class="ammo-badge">🔋 ∞</div>
+          <div id="elemBadge" class="elem-badge hidden">🔥 화염 15s</div>
           <div id="stageGoalBadge" class="stage-goal-badge">덧셈 나라 · 0/5</div>
         </div>
         <div class="mini-ctrl-group">
@@ -994,20 +1032,24 @@
       <div style="font-size:2.4rem; line-height:1;">🛸</div>
       <h1 class="title-main" style="font-size:clamp(1.3rem,5.2vw,1.7rem);">AR 스페이스 터렛:<br/>지식 왕국 구출 대작전</h1>
       <p style="font-size:0.8rem; color:#94a3b8; font-weight:700;">
-        숫자 → 영어 → 국어 → 역사 나라를 구하는 3D RPG 슈팅!
+        숫자·영어·국어·속담·과학·생물·세계·역사 12단계 RPG 슈팅!
       </p>
 
       <div class="option-group">
-        <div class="option-label">난이도 선택</div>
+        <div class="option-label">학년 / 난이도 선택</div>
         <div class="diff-row">
-          <button type="button" class="diff-btn" data-diff="easy">쉬움</button>
-          <button type="button" class="diff-btn active" data-diff="normal">보통</button>
-          <button type="button" class="diff-btn" data-diff="hard">어려움</button>
+          <button type="button" class="diff-btn active" data-diff="g3">초3</button>
+          <button type="button" class="diff-btn" data-diff="g4">초4</button>
+          <button type="button" class="diff-btn" data-diff="g5">초5</button>
+          <button type="button" class="diff-btn" data-diff="g6">초6</button>
+        </div>
+        <div id="diffHint" style="font-size:0.7rem; color:#a7f3d0; font-weight:700;">
+          초3: 총알 무제한 · 제한시간 없음 · 오답 1회 재도전!
         </div>
       </div>
 
       <div class="option-group">
-        <div class="option-label">출발 스테이지 (초3~5 수준)</div>
+        <div class="option-label">출발 스테이지 (초3~6 수준)</div>
         <select id="stageSelect" class="stage-select">
           <option value="0">1. 숫자 · 덧셈 나라 (빠른 입문 · 보스 1)</option>
           <option value="1">2. 숫자 · 뺄셈 나라 (보스 1)</option>
@@ -1318,12 +1360,25 @@
       const coachBubble = document.getElementById('coachBubble');
       const coachMainText = document.getElementById('coachMainText');
       const coachSubText = document.getElementById('coachSubText');
+      const ammoBadge = document.getElementById('ammoBadge');
+      const elemBadge = document.getElementById('elemBadge');
+      const diffHint = document.getElementById('diffHint');
 
       const DIFFICULTY_CONFIG = {
-        easy:   { label: '쉬움',   hpMul: 0.85, spdMul: 0.88, dmgMul: 0.72, spawnMul: 1.18, quizSec: 0,   timeoutDmg: 0,  maxRetries: 1 },
-        normal: { label: '보통',   hpMul: 1.25, spdMul: 1.08, dmgMul: 1.05, spawnMul: 0.90, quizSec: 9.0, timeoutDmg: 9,  maxRetries: 0 },
-        hard:   { label: '어려움', hpMul: 1.68, spdMul: 1.26, dmgMul: 1.38, spawnMul: 0.72, quizSec: 6.5, timeoutDmg: 14, maxRetries: 0 }
+        g3: { grade: 3, label: '초3', hint: '초3: 총알 무제한 · 제한시간 없음 · 오답 1회 재도전!', hpMul: 0.85, spdMul: 0.88, dmgMul: 0.72, spawnMul: 1.18, quizSec: 0,    timeoutDmg: 0,  maxRetries: 1, maxAmmo: Infinity, ammoPack: 0 },
+        g4: { grade: 4, label: '초4', hint: '초4: 총알 60발 제한 · 제한시간 10초 · 보급 상자 필수!', hpMul: 1.12, spdMul: 1.00, dmgMul: 0.92, spawnMul: 0.98, quizSec: 10.0, timeoutDmg: 7,  maxRetries: 0, maxAmmo: 60,       ammoPack: 28 },
+        g5: { grade: 5, label: '초5', hint: '초5: 총알 48발 제한 · 제한시간 8초 · 빠른 템포!',     hpMul: 1.35, spdMul: 1.12, dmgMul: 1.12, spawnMul: 0.86, quizSec: 8.0,  timeoutDmg: 10, maxRetries: 0, maxAmmo: 48,       ammoPack: 24 },
+        g6: { grade: 6, label: '초6', hint: '초6: 총알 38발 제한 · 제한시간 6.5초 · 도전 모드!',   hpMul: 1.65, spdMul: 1.24, dmgMul: 1.32, spawnMul: 0.74, quizSec: 6.5,  timeoutDmg: 14, maxRetries: 0, maxAmmo: 38,       ammoPack: 20 }
       };
+
+      const ELEMENT_TYPES = {
+        missile: { key: 'missile', name: '미사일',   icon: '🚀', color: 0xfb923c, glow: 'orange', duration: 16, desc: '고폭발 범위 피해!' },
+        laser:   { key: 'laser',   name: '레이저',   icon: '⚡', color: 0x38bdf8, glow: 'cyan',   duration: 16, desc: '초고속 관통 고데미지!' },
+        flame:   { key: 'flame',   name: '화염방사기', icon: '🔥', color: 0xf43f5e, glow: 'red',    duration: 16, desc: '연사 확산 화염!' },
+        ice:     { key: 'ice',     name: '빙속',     icon: '❄️', color: 0x67e8f9, glow: 'cyan',   duration: 18, desc: '적기 감속 빙결!' },
+        shock:   { key: 'shock',   name: '전격',     icon: '🌩️', color: 0xfde047, glow: 'gold',   duration: 16, desc: '주변 적 연쇄 번개!' }
+      };
+      const ELEMENT_KEYS = Object.keys(ELEMENT_TYPES);
 
       const WEAPON_TIERS = [
         null,
@@ -1555,7 +1610,7 @@
 
       const state = {
         phase: 'START', // START | DIALOG | PLAYING | QUIZ | GAMEOVER | VICTORY
-        difficulty: 'normal',
+        difficulty: 'g3',
         stageIdx: 0,
         stageKills: 0,
         stagePhase: 'normal', // normal | midboss | boss | clearing
@@ -1563,6 +1618,13 @@
         bossSpawned: false,
         shield: 100,
         maxShield: 100,
+        ammo: Infinity,
+        maxAmmo: Infinity,
+        activeElem: null,
+        elemTimer: 0,
+        ammoItemTimer: 12,
+        elemItemTimer: 9,
+        emptyBeepCd: 0,
         score: 0,
         wave: 1,
         weaponLevel: 1,
@@ -2189,8 +2251,50 @@
       /* ======================================================================
          8. 양자 자이로 코어 (구구단 레벨업 아이템)
          ====================================================================== */
-      function createQuantumCoreMesh() {
+      function createQuantumCoreMesh(itemType = 'core', elemKey = null) {
         const group = new THREE.Group();
+
+        if (itemType === 'ammo') {
+          // 초록 탄약 보급 상자: 빛나는 육면체 탄약 팩 + 2개의 에메랄드 링
+          const boxMat = new THREE.MeshStandardMaterial({
+            color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.72,
+            metalness: 0.65, roughness: 0.22
+          });
+          const ringMat = new THREE.MeshStandardMaterial({ color: 0xa7f3d0, metalness: 0.85, roughness: 0.2 });
+          const crystal = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 1.15), boxMat);
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 8, 24), ringMat);
+          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.045, 8, 24), new THREE.MeshBasicMaterial({ color: 0x6ee7b7 }));
+          const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.04, 6, 18), ringMat);
+          r2.rotation.x = Math.PI / 2;
+          r3.rotation.y = Math.PI / 2;
+          const halo = makeGlowSprite(glowEmerald, 4.0);
+          halo.material.opacity = 0.75;
+          group.add(crystal, r1, r2, r3, halo);
+          group.userData = { crystal, r1, r2, r3, halo };
+          return group;
+        }
+
+        if (itemType === 'elem' && elemKey && ELEMENT_TYPES[elemKey]) {
+          const el = ELEMENT_TYPES[elemKey];
+          const glowTexMap = { orange: glowOrange, cyan: glowCyan, red: glowRed, gold: glowGold, purple: glowPurple };
+          const coreMat = new THREE.MeshStandardMaterial({
+            color: el.color, emissive: el.color, emissiveIntensity: 0.75,
+            metalness: 0.8, roughness: 0.16
+          });
+          const ringMat = new THREE.MeshBasicMaterial({ color: el.color });
+          const crystal = new THREE.Mesh(new THREE.DodecahedronGeometry(0.84, 0), coreMat);
+          const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.065, 8, 24), ringMat);
+          const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.46, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.68, 0.04, 8, 24), ringMat);
+          r2.rotation.x = Math.PI / 2;
+          r3.rotation.y = Math.PI / 2;
+          const halo = makeGlowSprite(glowTexMap[el.glow] || glowPurple, 4.3);
+          halo.material.opacity = 0.78;
+          group.add(crystal, r1, r2, r3, halo);
+          group.userData = { crystal, r1, r2, r3, halo };
+          return group;
+        }
+
         const goldMat = new THREE.MeshStandardMaterial({
           color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.75,
           metalness: 0.9, roughness: 0.14
@@ -2309,7 +2413,7 @@
       }
 
       function spawnEnemy(forcedTier) {
-        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         const stg = STAGES[state.stageIdx] || STAGES[0];
         const w = state.stageIdx + 1;
         let tier = forcedTier;
@@ -2374,20 +2478,40 @@
         });
       }
 
-      function spawnQuantumCore(inFront = false) {
-        if (cores.length >= 2) return;
-        const mesh = createQuantumCoreMesh();
+      function spawnPickup(itemType = 'core', elemKey = null, inFront = false) {
+        if (cores.length >= 4 && !inFront) return;
+        const mesh = createQuantumCoreMesh(itemType, elemKey);
         if (inFront) {
           const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
           const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
-          const pos = fwd.multiplyScalar(22).addScaledVector(right, (Math.random() - 0.5) * 8);
-          pos.y = Math.max(-4, Math.min(7, pos.y + (Math.random() - 0.5) * 3));
+          const pos = fwd.multiplyScalar(21).addScaledVector(right, (Math.random() - 0.5) * 7);
+          pos.y = Math.max(-4, Math.min(6, pos.y + (Math.random() - 0.5) * 2.5));
           mesh.position.copy(pos);
         } else {
-          mesh.position.copy(getSpawnPos(21, 31));
+          mesh.position.copy(getSpawnPos(20, 32));
         }
         scene.add(mesh);
-        cores.push({ id: entityUid++, mesh, radius: 2.0, life: 19.0, phase: Math.random() * Math.PI * 2 });
+        cores.push({ id: entityUid++, itemType, elemKey, mesh, radius: 2.15, life: itemType === 'ammo' ? 24.0 : 19.0, phase: Math.random() * Math.PI * 2 });
+      }
+
+      function spawnQuantumCore(inFront = false) {
+        const coreCount = cores.filter(c => !c.itemType || c.itemType === 'core').length;
+        if (coreCount >= 2 && !inFront) return;
+        spawnPickup('core', null, inFront);
+      }
+
+      function spawnAmmoItem(inFront = false) {
+        if (state.maxAmmo === Infinity) return;
+        const ammoCount = cores.filter(c => c.itemType === 'ammo').length;
+        if (ammoCount >= 2 && !inFront) return;
+        spawnPickup('ammo', null, inFront);
+      }
+
+      function spawnElemItem(inFront = false) {
+        const elemCount = cores.filter(c => c.itemType === 'elem').length;
+        if (elemCount >= 1 && !inFront) return;
+        const key = ELEMENT_KEYS[Math.floor(Math.random() * ELEMENT_KEYS.length)];
+        spawnPickup('elem', key, inFront);
       }
 
       /* ======================================================================
@@ -2407,13 +2531,14 @@
         return { target: best, type };
       }
 
-      function spawnBolt(localOff, dir, colorHex, glowTex, speed, dmg, homingTarget, scale) {
-        const geo = homingTarget
-          ? new THREE.ConeGeometry(0.16 * scale, 0.95 * scale, 6)
-          : new THREE.CylinderGeometry(0.07 * scale, 0.1 * scale, 1.55 * scale, 6);
+      function spawnBolt(localOff, dir, colorHex, glowTex, speed, dmg, homingTarget, scale, elemKey = null) {
+        const isMissile = elemKey === 'missile';
+        const geo = (homingTarget || isMissile)
+          ? new THREE.ConeGeometry(0.18 * scale, 1.15 * scale, 6)
+          : new THREE.CylinderGeometry(0.07 * scale, 0.1 * scale, (elemKey === 'laser' ? 2.6 : 1.55) * scale, 6);
         geo.rotateX(Math.PI / 2);
-        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        const glow = makeGlowSprite(glowTex, 0.95 * scale);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: elemKey ? colorHex : 0xffffff }));
+        const glow = makeGlowSprite(glowTex, (elemKey === 'flame' ? 1.55 : 0.98) * scale);
         mesh.add(glow);
 
         const worldOff = localOff.clone().applyQuaternion(camera.quaternion);
@@ -2423,48 +2548,89 @@
 
         projectiles.push({
           mesh, vel: dir.clone().normalize().multiplyScalar(speed),
-          speed, dmg, homingTarget: homingTarget || null,
-          colorHex, life: 2.3, trailT: 0
+          speed, dmg, homingTarget: null, elemKey: elemKey || null,
+          colorHex, life: elemKey === 'flame' ? 0.72 : 2.3, trailT: 0
         });
       }
 
       function fireWeapon() {
         if (state.phase !== 'PLAYING' || state.fireCooldown > 0) return;
+
+        // 초4 이상: 총알 제한 체크!
+        if (state.maxAmmo !== Infinity && state.ammo <= 0) {
+          if (state.emptyBeepCd <= 0) {
+            state.emptyBeepCd = 0.95;
+            SFX.playWrong();
+            showBanner('🔋 탄약이 떨어졌어! 초록 보급 상자를 터치/획득하세요!');
+            if (!cores.some(c => c.itemType === 'ammo')) {
+              spawnAmmoItem(true);
+            }
+          }
+          state.fireCooldown = 0.25;
+          updateHUD();
+          return;
+        }
+
         const lv = state.weaponLevel;
         const w = WEAPON_TIERS[Math.min(5, lv)];
-        const rateMul = state.overdriveTimer > 0 ? 0.65 : 1.0;
+        const elem = state.activeElem ? ELEMENT_TYPES[state.activeElem] : null;
+        const rateMul = (state.overdriveTimer > 0 ? 0.65 : 1.0) * (elem && elem.key === 'flame' ? 0.62 : 1.0);
         state.fireCooldown = w.fireRate * rateMul;
+
+        if (state.maxAmmo !== Infinity) {
+          state.ammo = Math.max(0, state.ammo - 1);
+          if (state.ammo === 12 || state.ammo === 5) {
+            if (!cores.some(c => c.itemType === 'ammo')) spawnAmmoItem(true);
+            showBanner(`⚠️ 탄약 부족 (${state.ammo}/${state.maxAmmo})! 초록 보급 상자를 먹으세요!`);
+          }
+          updateHUD();
+        }
+
         SFX.playWeapon(lv);
         triggerTurretRecoil(lv >= 2);
 
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
-        const aimDir = fwd; // 유도 미사일 및 자동 조준 보정 제거: 직접 조준!
+        const aimDir = fwd; // 유도 미사일 없음: 직접 조준!
+
+        const glowTexMap = { orange: glowOrange, cyan: glowCyan, red: glowRed, gold: glowGold, purple: glowPurple };
+        const elKey = elem ? elem.key : null;
+        const elColor = elem ? elem.color : null;
+        const elGlow = elem ? (glowTexMap[elem.glow] || glowCyan) : null;
+        const elDmgMul = elem && elem.key === 'laser' ? 1.45 : (elem && elem.key === 'missile' ? 1.35 : (elem && elem.key === 'flame' ? 0.85 : 1.05));
+        const spdBase = elem && elem.key === 'laser' ? 96 : (elem && elem.key === 'flame' ? 54 : (elem && elem.key === 'missile' ? 58 : 70));
+
+        if (elKey === 'flame') {
+          // 화염방사기: 부채꼴 확산 연사!
+          [-0.08, 0, 0.08].forEach((sp) => {
+            const dir = aimDir.clone().addScaledVector(right, sp + (Math.random() - 0.5) * 0.04).normalize();
+            spawnBolt(new THREE.Vector3(sp * 6, -0.46, -1.15), dir, elColor, elGlow, spdBase, w.dmg * elDmgMul, null, 1.35, 'flame');
+          });
+          return;
+        }
 
         if (lv === 1) {
           const sx = turretRig.altSide * 0.68;
-          spawnBolt(new THREE.Vector3(sx, -0.46, -1.2), aimDir, 0x22d3ee, glowCyan, 68, w.dmg, null, 1.0);
+          spawnBolt(new THREE.Vector3(sx, -0.46, -1.2), aimDir, elColor || 0x22d3ee, elGlow || glowCyan, spdBase, w.dmg * elDmgMul, null, 1.0, elKey);
         } else if (lv === 2) {
-          spawnBolt(new THREE.Vector3(-0.68, -0.46, -1.2), aimDir, 0x34d399, glowCyan, 70, w.dmg, null, 1.12);
-          spawnBolt(new THREE.Vector3(0.68, -0.46, -1.2), aimDir, 0x34d399, glowCyan, 70, w.dmg, null, 1.12);
+          spawnBolt(new THREE.Vector3(-0.68, -0.46, -1.2), aimDir, elColor || 0x34d399, elGlow || glowCyan, spdBase + 2, w.dmg * elDmgMul, null, 1.12, elKey);
+          spawnBolt(new THREE.Vector3(0.68, -0.46, -1.2), aimDir, elColor || 0x34d399, elGlow || glowCyan, spdBase + 2, w.dmg * elDmgMul, null, 1.12, elKey);
         } else if (lv === 3) {
-          spawnBolt(new THREE.Vector3(0, -0.44, -1.2), aimDir, 0xfbbf24, glowGold, 72, w.dmg, null, 1.25);
-          spawnBolt(new THREE.Vector3(-0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, -0.045).normalize(), 0xf97316, glowOrange, 72, w.dmg, null, 1.12);
-          spawnBolt(new THREE.Vector3(0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, 0.045).normalize(), 0xf97316, glowOrange, 72, w.dmg, null, 1.12);
+          spawnBolt(new THREE.Vector3(0, -0.44, -1.2), aimDir, elColor || 0xfbbf24, elGlow || glowGold, spdBase + 4, w.dmg * elDmgMul, null, 1.25, elKey);
+          spawnBolt(new THREE.Vector3(-0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, -0.045).normalize(), elColor || 0xf97316, elGlow || glowOrange, spdBase + 4, w.dmg * elDmgMul, null, 1.12, elKey);
+          spawnBolt(new THREE.Vector3(0.72, -0.46, -1.2), aimDir.clone().addScaledVector(right, 0.045).normalize(), elColor || 0xf97316, elGlow || glowOrange, spdBase + 4, w.dmg * elDmgMul, null, 1.12, elKey);
         } else if (lv === 4) {
-          // LV.4 쿼드 직선 캐논 (유도 없음!)
           const spreads = [[-0.82, -0.36, -0.055], [-0.42, -0.52, -0.018], [0.42, -0.52, 0.018], [0.82, -0.36, 0.055]];
           spreads.forEach(([ox, oy, sp]) => {
             const dir = aimDir.clone().addScaledVector(right, sp).normalize();
-            spawnBolt(new THREE.Vector3(ox, oy, -1.1), dir, 0xc084fc, glowPurple, 74, w.dmg, null, 1.2);
+            spawnBolt(new THREE.Vector3(ox, oy, -1.1), dir, elColor || 0xc084fc, elGlow || glowPurple, spdBase + 6, w.dmg * elDmgMul, null, 1.2, elKey);
           });
         } else {
-          // LV.5 하이퍼 노바 캐논 (유도 없음!)
-          spawnBolt(new THREE.Vector3(0, -0.42, -1.25), aimDir, 0xfde047, glowGold, 78, w.dmg * 1.45, null, 1.7);
+          spawnBolt(new THREE.Vector3(0, -0.42, -1.25), aimDir, elColor || 0xfde047, elGlow || glowGold, spdBase + 8, w.dmg * elDmgMul * 1.4, null, 1.7, elKey);
           const spreads = [[-0.9, -0.38, -0.075], [-0.52, -0.54, -0.025], [0.52, -0.54, 0.025], [0.9, -0.38, 0.075]];
           spreads.forEach(([ox, oy, sp], i) => {
             const dir = aimDir.clone().addScaledVector(right, sp).normalize();
-            spawnBolt(new THREE.Vector3(ox, oy, -1.1), dir, i % 2 === 0 ? 0xc084fc : 0xfde047, i % 2 === 0 ? glowPurple : glowGold, 76, w.dmg, null, 1.25);
+            spawnBolt(new THREE.Vector3(ox, oy, -1.1), dir, elColor || (i % 2 === 0 ? 0xc084fc : 0xfde047), elGlow || (i % 2 === 0 ? glowPurple : glowGold), spdBase + 6, w.dmg * elDmgMul, null, 1.25, elKey);
           });
         }
       }
@@ -2594,135 +2760,214 @@
 
       rpgBox.addEventListener('click', advanceDialog);
 
-      // 초등 3~5학년 수준 문제 은행 (영어I/II, 국어, 역사)
+      // 초3~초6 학년 속성(g: 3|4|5|6) 포함 풍부한 문제 DB
       const ENG_BASIC = [
-        { q: 'apple', a: '사과', o: ['바나나', '포도', '딸기'] },
-        { q: 'water', a: '물', o: ['우유', '불', '바람'] },
-        { q: 'school', a: '학교', o: ['병원', '공원', '도서관'] },
-        { q: 'friend', a: '친구', o: ['선생님', '가족', '이웃'] },
-        { q: 'happy', a: '행복한', o: ['슬픈', '화난', '피곤한'] },
-        { q: 'yellow', a: '노란색', o: ['파란색', '초록색', '빨간색'] },
-        { q: 'morning', a: '아침', o: ['밤', '점심', '저녁'] },
-        { q: 'animal', a: '동물', o: ['식물', '음식', '장난감'] },
-        { q: 'rabbit', a: '토끼', o: ['거북이', '호랑이', '사자'] },
-        { q: 'window', a: '창문', o: ['의자', '책상', '천장'] },
-        { q: 'pencil', a: '연필', o: ['지우개', '공책', '가위'] },
-        { q: 'music', a: '음악', o: ['미술', '체육', '과학'] }
+        { g: 3, q: 'apple', a: '사과', o: ['바나나', '포도', '딸기'] },
+        { g: 3, q: 'water', a: '물', o: ['우유', '불', '바람'] },
+        { g: 3, q: 'school', a: '학교', o: ['병원', '공원', '도서관'] },
+        { g: 3, q: 'friend', a: '친구', o: ['선생님', '가족', '이웃'] },
+        { g: 3, q: 'happy', a: '행복한', o: ['슬픈', '화난', '피곤한'] },
+        { g: 3, q: 'yellow', a: '노란색', o: ['파란색', '초록색', '빨간색'] },
+        { g: 3, q: 'rabbit', a: '토끼', o: ['거북이', '호랑이', '사자'] },
+        { g: 3, q: 'pencil', a: '연필', o: ['지우개', '공책', '가위'] },
+        { g: 3, q: 'milk', a: '우유', o: ['빵', '주스', '치즈'] },
+        { g: 3, q: 'dog', a: '강아지', o: ['고양이', '새', '물고기'] },
+        { g: 4, q: 'morning', a: '아침', o: ['밤', '점심', '저녁'] },
+        { g: 4, q: 'animal', a: '동물', o: ['식물', '음식', '장난감'] },
+        { g: 4, q: 'window', a: '창문', o: ['의자', '책상', '천장'] },
+        { g: 4, q: 'music', a: '음악', o: ['미술', '체육', '과학'] },
+        { g: 4, q: 'kitchen', a: '부엌', o: ['거실', '욕실', '마당'] },
+        { g: 4, q: 'summer', a: '여름', o: ['봄', '가을', '겨울'] },
+        { g: 5, q: 'hospital', a: '병원', o: ['우체국', '경찰서', '은행'] },
+        { g: 5, q: 'breakfast', a: '아침밥', o: ['점심', '저녁', '간식'] },
+        { g: 6, q: 'afternoon', a: '오후', o: ['오전', '새벽', '자정'] },
+        { g: 6, q: 'neighbor', a: '이웃', o: ['사촌', '선배', '기자'] }
       ];
 
       const ENG_ADV = [
-        { q: 'mountain', a: '산', o: ['바다', '사막', '강'] },
-        { q: 'weather', a: '날씨', o: ['계절', '온도', '구름'] },
-        { q: 'library', a: '도서관', o: ['박물관', '공항', '시장'] },
-        { q: 'brave', a: '용감한', o: ['조용한', '게으른', '차가운'] },
-        { q: 'future', a: '미래', o: ['과거', '현재', '어제'] },
-        { q: 'planet', a: '행성', o: ['우주선', '은하', '태양'] },
-        { q: 'delicious', a: '맛있는', o: ['위험한', '어려운', '시끄러운'] },
-        { q: 'umbrella', a: '우산', o: ['장갑', '모자', '안경'] },
-        { q: 'remember', a: '기억하다', o: ['잊어버리다', '만들다', '달리다'] },
-        { q: 'protect', a: '보호하다', o: ['공격하다', '숨기다', '버리다'] },
-        { q: 'journey', a: '여행', o: ['숙제', '약속', '질문'] },
-        { q: 'bridge', a: '다리(교량)', o: ['터널', '건물', '도로'] }
+        { g: 3, q: 'mountain', a: '산', o: ['바다', '사막', '강'] },
+        { g: 3, q: 'weather', a: '날씨', o: ['계절', '온도', '구름'] },
+        { g: 3, q: 'umbrella', a: '우산', o: ['장갑', '모자', '안경'] },
+        { g: 3, q: 'planet', a: '행성', o: ['우주선', '은하', '태양'] },
+        { g: 4, q: 'library', a: '도서관', o: ['박물관', '공항', '시장'] },
+        { g: 4, q: 'brave', a: '용감한', o: ['조용한', '게으른', '차가운'] },
+        { g: 4, q: 'delicious', a: '맛있는', o: ['위험한', '어려운', '시끄러운'] },
+        { g: 4, q: 'bridge', a: '다리(교량)', o: ['터널', '건물', '도로'] },
+        { g: 4, q: 'museum', a: '박물관', o: ['영화관', '수영장', '백화점'] },
+        { g: 5, q: 'future', a: '미래', o: ['과거', '현재', '어제'] },
+        { g: 5, q: 'remember', a: '기억하다', o: ['잊어버리다', '만들다', '달리다'] },
+        { g: 5, q: 'protect', a: '보호하다', o: ['공격하다', '숨기다', '버리다'] },
+        { g: 5, q: 'journey', a: '여행', o: ['숙제', '약속', '질문'] },
+        { g: 5, q: 'important', a: '중요한', o: ['간단한', '무거운', '빠른'] },
+        { g: 6, q: 'environment', a: '환경', o: ['우주', '교통', '축제'] },
+        { g: 6, q: 'curious', a: '호기심 많은', o: ['수줍은', '화난', '무관심한'] },
+        { g: 6, q: 'challenge', a: '도전', o: ['휴식', '실패', '규칙'] },
+        { g: 6, q: 'discover', a: '발견하다', o: ['숨기다', '그리다', '포기하다'] },
+        { g: 6, q: 'celebrate', a: '축하하다', o: ['사과하다', '기다리다', '걱정하다'] },
+        { g: 6, q: 'volunteer', a: '자원봉사자', o: ['운전사', '요리사', '기자'] }
       ];
 
       const KOR_BANK = [
-        { q: '맞춤법이 바른 말은?', a: '며칠', o: ['몇일', '몇칠', '며칠일'] },
-        { q: '맞춤법이 바른 말은?', a: '어떻게 해?', o: ['어떡해 해?', '어떻케 해?', '어떻게해 해?'] },
-        { q: '맞춤법이 바른 말은?', a: '안 돼요', o: ['안 되요', '않 돼요', '않 되요'] },
-        { q: '‘기쁘다’의 반대말은?', a: '슬프다', o: ['즐겁다', '반갑다', '시원하다'] },
-        { q: '‘가는 말이 고와야\n( ? ) 말이 곱다’', a: '오는', o: ['듣는', '보는', '웃는'] },
-        { q: '‘백지장도 ( ? ) 들면 낫다’', a: '맞', o: ['같이', '혼자', '빨리'] },
-        { q: '맞춤법이 바른 말은?', a: '설거지', o: ['설겆이', '설거지이', '설걷지'] },
-        { q: '‘일석이조’의 뜻은?', a: '하나로 둘을 얻음', o: ['새를 쫓아냄', '돌을 던짐', '잠을 많이 잠'] },
-        { q: '맞춤법이 바른 말은?', a: '감기에 낫다', o: ['감기에 낮다', '감기에 낳다', '감기에 날다'] },
-        { q: '‘시작이 ( ? )이다’', a: '반', o: ['끝', '하나', '전부'] }
+        { g: 3, q: '맞춤법이 바른 말은?', a: '며칠', o: ['몇일', '몇칠', '며칠일'] },
+        { g: 3, q: '‘기쁘다’의 반대말은?', a: '슬프다', o: ['즐겁다', '반갑다', '시원하다'] },
+        { g: 3, q: '‘밝다’의 반대말은?', a: '어둡다', o: ['높다', '넓다', '가볍다'] },
+        { g: 3, q: '맞춤법이 바른 말은?', a: '설거지', o: ['설겆이', '설거지이', '설걷지'] },
+        { g: 3, q: '‘가깝다’의 반대말은?', a: '멀다', o: ['크다', '짧다', '얕다'] },
+        { g: 4, q: '맞춤법이 바른 말은?', a: '어떻게 해?', o: ['어떡해 해?', '어떻케 해?', '어떻게해 해?'] },
+        { g: 4, q: '맞춤법이 바른 말은?', a: '안 돼요', o: ['안 되요', '않 돼요', '않 되요'] },
+        { g: 4, q: '맞춤법이 바른 말은?', a: '감기에 낫다', o: ['감기에 낮다', '감기에 낳다', '감기에 날다'] },
+        { g: 4, q: '맞춤법이 바른 말은?', a: '금세', o: ['금새', '금세에', '근새'] },
+        { g: 5, q: '맞춤법이 바른 말은?', a: '왠지', o: ['웬지', '왜인지이', '왠지이'] },
+        { g: 5, q: '맞춤법이 바른 말은?', a: '무난하다', o: ['문안하다', '무란하다', '문한하다'] },
+        { g: 5, q: '‘일석이조’의 뜻은?', a: '하나로 둘을 얻음', o: ['새를 쫓아냄', '돌을 던짐', '잠을 많이 잠'] },
+        { g: 5, q: '맞춤법이 바른 말은?', a: '어이없다', o: ['어의없다', '어이읎다', '어의읎다'] },
+        { g: 6, q: '맞춤법이 바른 말은?', a: '오랜만에', o: ['오랫만에', '오렌만에', '올랜만에'] },
+        { g: 6, q: '맞춤법이 바른 말은?', a: '부딪혔다', o: ['부딪쳤다', '부디쳤다', '부디혔다'] },
+        { g: 6, q: '‘동문서답’의 뜻은?', a: '엉뚱한 대답을 함', o: ['문을 열어 둠', '서로 양보함', '아주 기뻐함'] },
+        { g: 6, q: '맞춤법이 바른 말은?', a: '바라건대', o: ['바래건대', '바람건대', '바라건데'] },
+        { g: 6, q: '‘유비무환’의 뜻은?', a: '미리 준비하면 걱정 없음', o: ['친구와 다툼', '게으르면 복이 옴', '돈을 많이 모음'] }
       ];
 
       const PROVERB_BANK = [
-        { q: '‘소 잃고 ( ? ) 고친다’', a: '외양간', o: ['지붕', '마당', '울타리'] },
-        { q: '‘원숭이도 ( ? )에서 떨어진다’', a: '나무', o: ['바위', '다리', '지붕'] },
-        { q: '‘티끌 모아 ( ? )’', a: '태산', o: ['바다', '강물', '모래'] },
-        { q: '‘콩 심은 데 콩 나고\n( ? ) 심은 데 팥 난다’', a: '팥', o: ['쌀', '보리', '감자'] },
-        { q: '‘천 리 길도 ( ? )부터’', a: '한 걸음', o: ['두 걸음', '뛰기', '달리기'] },
-        { q: '‘낮말은 새가 듣고\n밤말은 ( ? )가 듣는다’', a: '쥐', o: ['고양이', '개', '토끼'] },
-        { q: '‘돌다리도 ( ? ) 보고 건너라’', a: '두들겨', o: ['뛰어', '날아', '웃어'] },
-        { q: '‘세 살 버릇 ( ? )까지 간다’', a: '여든', o: ['서른', '쉰', '백'] },
-        { q: '‘누워서 떡 먹기’의 뜻은?', a: '아주 쉽다', o: ['매우 어렵다', '배가 고프다', '잠이 온다'] },
-        { q: '‘등잔 밑이 ( ? )’', a: '어둡다', o: ['밝다', '뜨겁다', '시원하다'] }
+        { g: 3, q: '‘소 잃고 ( ? ) 고친다’', a: '외양간', o: ['지붕', '마당', '울타리'] },
+        { g: 3, q: '‘원숭이도 ( ? )에서 떨어진다’', a: '나무', o: ['바위', '다리', '지붕'] },
+        { g: 3, q: '‘티끌 모아 ( ? )’', a: '태산', o: ['바다', '강물', '모래'] },
+        { g: 3, q: '‘콩 심은 데 콩 나고\n( ? ) 심은 데 팥 난다’', a: '팥', o: ['쌀', '보리', '감자'] },
+        { g: 3, q: '‘누워서 떡 먹기’의 뜻은?', a: '아주 쉽다', o: ['매우 어렵다', '배가 고프다', '잠이 온다'] },
+        { g: 4, q: '‘천 리 길도 ( ? )부터’', a: '한 걸음', o: ['두 걸음', '뛰기', '달리기'] },
+        { g: 4, q: '‘낮말은 새가 듣고\n밤말은 ( ? )가 듣는다’', a: '쥐', o: ['고양이', '개', '토끼'] },
+        { g: 4, q: '‘돌다리도 ( ? ) 보고 건너라’', a: '두들겨', o: ['뛰어', '날아', '웃어'] },
+        { g: 4, q: '‘가는 말이 고와야\n( ? ) 말이 곱다’', a: '오는', o: ['듣는', '보는', '웃는'] },
+        { g: 4, q: '‘백지장도 ( ? ) 들면 낫다’', a: '맞', o: ['같이', '혼자', '빨리'] },
+        { g: 5, q: '‘세 살 버릇 ( ? )까지 간다’', a: '여든', o: ['서른', '쉰', '백'] },
+        { g: 5, q: '‘등잔 밑이 ( ? )’', a: '어둡다', o: ['밝다', '뜨겁다', '시원하다'] },
+        { g: 5, q: '‘호랑이도 제 말 하면 ( ? )’', a: '온다', o: ['간다', '잔다', '뛴다'] },
+        { g: 5, q: '‘우물 안 ( ? )’', a: '개구리', o: ['거북이', '물고기', '두꺼비'] },
+        { g: 6, q: '‘하늘이 무너져도\n( ? ) 구멍이 있다’', a: '솟아날', o: ['숨어날', '날아갈', '빠져날'] },
+        { g: 6, q: '‘빈 수레가 ( ? )하다’', a: '요란', o: ['조용', '튼튼', '가볍'] },
+        { g: 6, q: '‘고래 싸움에 ( ? ) 등 터진다’', a: '새우', o: ['오징어', '조개', '미역'] },
+        { g: 6, q: '‘닭 잡아먹고 ( ? ) 내민다’', a: '오리발', o: ['거위발', '닭발', '새발'] }
       ];
 
       const SCIENCE_BANK = [
-        { q: '물이 얼음이 되는 온도는?', a: '0°C', o: ['10°C', '50°C', '100°C'] },
-        { q: '물이 끓어 수증기가 되는 온도는?', a: '100°C', o: ['0°C', '50°C', '75°C'] },
-        { q: '자석의 같은 극끼리 만나면?', a: '서로 밀어낸다', o: ['서로 당긴다', '녹아 버린다', '불이 난다'] },
-        { q: '태양계에서 가장 큰 행성은?', a: '목성', o: ['지구', '화성', '수성'] },
-        { q: '소리가 가장 잘 전달되는 것은?', a: '고체(쇠/나무)', o: ['진공 우주', '아주 먼 공기', '완전한 빈 공간'] },
-        { q: '식물이 빛을 받아 양분을 만드는 것은?', a: '광합성', o: ['증발', '연소', '응고'] },
-        { q: '지구가 하루에 한 바퀴 도는 운동은?', a: '자전', o: ['공전', '회오리', '조석'] },
-        { q: '무지개가 나타나는 원인은?', a: '빛의 굴절·분산', o: ['소리의 반사', '자석의 힘', '중력의 변화'] },
-        { q: '전기 회로에서 전기를 잘 통하는 것은?', a: '구리선', o: ['고무장갑', '나무젓가락', '플라스틱'] },
-        { q: '달이 지구를 한 바퀴 도는 시간은 약?', a: '약 27~29일', o: ['1일', '7일', '365일'] }
+        { g: 3, q: '물이 얼음이 되는 온도는?', a: '0°C', o: ['10°C', '50°C', '100°C'] },
+        { g: 3, q: '물이 끓어 수증기가 되는 온도는?', a: '100°C', o: ['0°C', '50°C', '75°C'] },
+        { g: 3, q: '자석의 같은 극끼리 만나면?', a: '서로 밀어낸다', o: ['서로 당긴다', '녹아 버린다', '불이 난다'] },
+        { g: 3, q: '태양계에서 가장 큰 행성은?', a: '목성', o: ['지구', '화성', '수성'] },
+        { g: 3, q: '지구가 하루에 한 바퀴 도는 운동은?', a: '자전', o: ['공전', '회오리', '조석'] },
+        { g: 4, q: '소리가 가장 잘 전달되는 것은?', a: '고체(쇠/나무)', o: ['진공 우주', '아주 먼 공기', '완전한 빈 공간'] },
+        { g: 4, q: '무지개가 나타나는 원인은?', a: '빛의 굴절·분산', o: ['소리의 반사', '자석의 힘', '중력의 변화'] },
+        { g: 4, q: '전기 회로에서 전기를 잘 통하는 것은?', a: '구리선', o: ['고무장갑', '나무젓가락', '플라스틱'] },
+        { g: 4, q: '달이 지구를 한 바퀴 도는 시간은 약?', a: '약 27~29일', o: ['1일', '7일', '365일'] },
+        { g: 5, q: '식물이 빛을 받아 양분을 만드는 것은?', a: '광합성', o: ['증발', '연소', '응고'] },
+        { g: 5, q: '낮과 밤이 생기는 이유는?', a: '지구의 자전', o: ['지구의 공전', '달의 그림자', '바람의 세기'] },
+        { g: 5, q: '소금물에서 소금만 분리하는 방법은?', a: '증발', o: ['자석 이용', '거름종이', '흔들기'] },
+        { g: 6, q: '계절이 변하는 가장 큰 이유는?', a: '자전축이 기운 채 공전', o: ['지구의 크기 변화', '달의 공전', '구름의 양'] },
+        { g: 6, q: '물체가 물에 뜨는 힘의 이름은?', a: '부력', o: ['마찰력', '탄성력', '자기력'] },
+        { g: 6, q: '연소가 일어나기 위해 꼭 필요한 기체는?', a: '산소', o: ['이산화탄소', '질소', '수소'] },
+        { g: 6, q: '빛이 거울에 부딪혀 튕겨 나가는 것은?', a: '반사', o: ['굴절', '증발', '응결'] }
       ];
 
       const BIO_BANK = [
-        { q: '곤충의 다리는 모두 몇 개인가요?', a: '6개', o: ['4개', '8개', '10개'] },
-        { q: '고래와 돌고래는 어떤 동물인가요?', a: '포유류', o: ['어류', '파충류', '양서류'] },
-        { q: '개구리가 물과 땅에 사는 동물은?', a: '양서류', o: ['조류', '포유류', '곤충'] },
-        { q: '식물이 물을 빨아들이는 곳은?', a: '뿌리', o: ['꽃잎', '열매', '씨앗'] },
-        { q: '거미는 다리가 몇 개인가요?', a: '8개', o: ['4개', '6개', '12개'] },
-        { q: '우리 몸에서 피를 온몸으로 보내는 기관은?', a: '심장', o: ['위', '간', '콩팥'] },
-        { q: '물고기가 물속에서 숨 쉬는 기관은?', a: '아가미', o: ['허파', '코', '피부'] },
-        { q: '나비의 한살이 순서로 바른 것은?', a: '알→애벌레→번데기→어른벌레', o: ['알→어른벌레→번데기', '애벌레→알→번데기', '번데기→알→어른벌레'] },
-        { q: '사람의 몸에서 숨 쉬어 산소를 얻는 곳은?', a: '폐(허파)', o: ['위', '뼈', '근육'] },
-        { q: '겨울잠을 자는 동물이 아닌 것은?', a: '호랑이', o: ['곰', '개구리', '다람쥐'] }
+        { g: 3, q: '곤충의 다리는 모두 몇 개인가요?', a: '6개', o: ['4개', '8개', '10개'] },
+        { g: 3, q: '식물이 물을 빨아들이는 곳은?', a: '뿌리', o: ['꽃잎', '열매', '씨앗'] },
+        { g: 3, q: '거미는 다리가 몇 개인가요?', a: '8개', o: ['4개', '6개', '12개'] },
+        { g: 3, q: '물고기가 물속에서 숨 쉬는 기관은?', a: '아가미', o: ['허파', '코', '피부'] },
+        { g: 4, q: '고래와 돌고래는 어떤 동물인가요?', a: '포유류', o: ['어류', '파충류', '양서류'] },
+        { g: 4, q: '개구리처럼 물과 땅에 사는 동물은?', a: '양서류', o: ['조류', '포유류', '곤충'] },
+        { g: 4, q: '나비의 한살이 순서로 바른 것은?', a: '알→애벌레→번데기→어른벌레', o: ['알→어른벌레→번데기', '애벌레→알→번데기', '번데기→알→어른벌레'] },
+        { g: 4, q: '겨울잠을 자는 동물이 아닌 것은?', a: '호랑이', o: ['곰', '개구리', '다람쥐'] },
+        { g: 5, q: '우리 몸에서 피를 온몸으로 보내는 기관은?', a: '심장', o: ['위', '간', '콩팥'] },
+        { g: 5, q: '사람의 몸에서 숨 쉬어 산소를 얻는 곳은?', a: '폐(허파)', o: ['위', '뼈', '근육'] },
+        { g: 5, q: '음식물을 소화시키고 흡수하는 곳은?', a: '소장(작은창자)', o: ['폐', '심장', '뇌'] },
+        { g: 5, q: '식물의 잎에서 물이 수증기로 나가는 현상은?', a: '증산 작용', o: ['광합성', '발아', '수정'] },
+        { g: 6, q: '생물 세포에서 유전 정보를 담은 곳은?', a: '핵', o: ['세포벽', '기공', '혈관'] },
+        { g: 6, q: '세균과 곰팡이처럼 죽은 생물을 분해하는 것은?', a: '분해자', o: ['생산자', '소비자', '포식자'] },
+        { g: 6, q: '혈액 속에서 산소를 운반하는 성분은?', a: '적혈구', o: ['백혈구', '혈소판', '침'] },
+        { g: 6, q: '생태계에서 스스로 양분을 만드는 생물은?', a: '생산자(식물)', o: ['소비자', '분해자', '기생충'] }
       ];
 
       const GEO_BANK = [
-        { q: '에펠탑이 있는 나라는?', a: '프랑스', o: ['이탈리아', '스페인', '독일'] },
-        { q: '피라미드와 스핑크스가 있는 나라는?', a: '이집트', o: ['그리스', '브라질', '인도'] },
-        { q: '자유의 여신상이 있는 나라는?', a: '미국', o: ['캐나다', '영국', '호주'] },
-        { q: '후지산과 벚꽃으로 유명한 이웃 나라는?', a: '일본', o: ['중국', '태국', '베트남'] },
-        { q: '타지마할이 있는 나라는?', a: '인도', o: ['터키', '중국', '멕시코'] },
-        { q: '캥거루와 코알라가 사는 나라는?', a: '호주', o: ['영국', '남아공', '칠레'] },
-        { q: '콜로세움과 피자가 유명한 나라는?', a: '이탈리아', o: ['프랑스', '포르투갈', '스위스'] },
-        { q: '만리장성과 판다가 유명한 나라는?', a: '중국', o: ['일본', '몽골', '태국'] },
-        { q: '아마존 열대우림과 삼바가 유명한 나라는?', a: '브라질', o: ['페루', '아르헨티나', '캐나다'] },
-        { q: '빅벤과 2층 버스가 유명한 나라는?', a: '영국', o: ['프랑스', '네덜란드', '스웨덴'] }
+        { g: 3, q: '에펠탑이 있는 나라는?', a: '프랑스', o: ['이탈리아', '스페인', '독일'] },
+        { g: 3, q: '자유의 여신상이 있는 나라는?', a: '미국', o: ['캐나다', '영국', '호주'] },
+        { g: 3, q: '후지산과 벚꽃으로 유명한 이웃 나라는?', a: '일본', o: ['중국', '태국', '베트남'] },
+        { g: 3, q: '만리장성과 판다가 유명한 나라는?', a: '중국', o: ['일본', '몽골', '태국'] },
+        { g: 4, q: '피라미드와 스핑크스가 있는 나라는?', a: '이집트', o: ['그리스', '브라질', '인도'] },
+        { g: 4, q: '타지마할이 있는 나라는?', a: '인도', o: ['터키', '중국', '멕시코'] },
+        { g: 4, q: '캥거루와 코알라가 사는 나라는?', a: '호주', o: ['영국', '남아공', '칠레'] },
+        { g: 4, q: '콜로세움과 피자가 유명한 나라는?', a: '이탈리아', o: ['프랑스', '포르투갈', '스위스'] },
+        { g: 5, q: '아마존 열대우림과 삼바가 유명한 나라는?', a: '브라질', o: ['페루', '아르헨티나', '캐나다'] },
+        { g: 5, q: '빅벤과 2층 버스가 유명한 나라는?', a: '영국', o: ['프랑스', '네덜란드', '스웨덴'] },
+        { g: 5, q: '단풍잎 국기와 나이아가라 폭포의 나라는?', a: '캐나다', o: ['미국', '독일', '노르웨이'] },
+        { g: 5, q: '사그라다 파밀리아 성당이 있는 나라는?', a: '스페인', o: ['포르투갈', '그리스', '오스트리아'] },
+        { g: 6, q: '마추픽추 공중 도시가 있는 나라는?', a: '페루', o: ['칠레', '브라질', '멕시코'] },
+        { g: 6, q: '풍차와 튤립으로 유명한 유럽 나라는?', a: '네덜란드', o: ['벨기에', '폴란드', '덴마크'] },
+        { g: 6, q: '아크로폴리스(파르테논 신전)의 나라는?', a: '그리스', o: ['이탈리아', '이집트', '튀르키예'] },
+        { g: 6, q: '오로라와 피오르 해안으로 유명한 나라는?', a: '노르웨이', o: ['스페인', '이탈리아', '호주'] }
       ];
 
       const HIS_BANK = [
-        { q: '훈민정음(한글)을 창제한 왕은?', a: '세종대왕', o: ['태조 이성계', '광개토대왕', '정조'] },
-        { q: '한산도 대첩을 이끈 장군은?', a: '이순신 장군', o: ['강감찬 장군', '을지문덕 장군', '김유신 장군'] },
-        { q: '고구려의 영토를 크게 넓힌 왕은?', a: '광개토대왕', o: ['근초고왕', '진흥왕', '선덕여왕'] },
-        { q: '신라의 삼국통일을 이끈 화랑 출신 장군은?', a: '김유신', o: ['장보고', '이성계', '서희'] },
-        { q: '거북선을 만들어 왜군을 물리친 나라는?', a: '조선', o: ['고려', '백제', '고구려'] },
-        { q: '고려를 세운 왕은?', a: '왕건', o: ['이성계', '궁예', '견훤'] },
-        { q: '우리나라 최초의 국가는?', a: '고조선', o: ['신라', '발해', '가야'] },
-        { q: '세계 최초의 금속 활자본은?', a: '직지심체요절', o: ['삼국사기', '팔만대장경', '동의보감'] },
-        { q: '신라의 유명한 천문대 이름은?', a: '첨성대', o: ['석굴암', '불국사', '경복궁'] },
-        { q: '안중근 의사가 활동한 시대는?', a: '일제 강점기', o: ['조선 전기', '고려 시대', '삼국 시대'] }
+        { g: 3, q: '훈민정음(한글)을 창제한 왕은?', a: '세종대왕', o: ['태조 이성계', '광개토대왕', '정조'] },
+        { g: 3, q: '한산도 대첩을 이끈 장군은?', a: '이순신 장군', o: ['강감찬 장군', '을지문덕 장군', '김유신 장군'] },
+        { g: 3, q: '우리나라 최초의 국가는?', a: '고조선', o: ['신라', '발해', '가야'] },
+        { g: 3, q: '거북선을 만들어 왜군을 물리친 나라는?', a: '조선', o: ['고려', '백제', '고구려'] },
+        { g: 4, q: '고구려의 영토를 크게 넓힌 왕은?', a: '광개토대왕', o: ['근초고왕', '진흥왕', '선덕여왕'] },
+        { g: 4, q: '신라의 삼국통일을 이끈 장군은?', a: '김유신', o: ['장보고', '이성계', '서희'] },
+        { g: 4, q: '신라의 유명한 천문대 이름은?', a: '첨성대', o: ['석굴암', '불국사', '경복궁'] },
+        { g: 4, q: '고려를 세운 왕은?', a: '왕건', o: ['이성계', '궁예', '견훤'] },
+        { g: 5, q: '세계 최초의 금속 활자본은?', a: '직지심체요절', o: ['삼국사기', '팔만대장경', '동의보감'] },
+        { g: 5, q: '안중근 의사가 활동한 시대는?', a: '일제 강점기', o: ['조선 전기', '고려 시대', '삼국 시대'] },
+        { g: 5, q: '귀주대첩을 이끈 고려의 장군은?', a: '강감찬', o: ['을지문덕', '김유신', '권율'] },
+        { g: 5, q: '살수대첩을 이끈 고구려의 장군은?', a: '을지문덕', o: ['강감찬', '이순신', '장보고'] },
+        { g: 6, q: '수원 화성을 지은 조선의 왕은?', a: '정조', o: ['세종', '태조', '고종'] },
+        { g: 6, q: '1919년 3월 1일에 일어난 독립운동은?', a: '3·1 운동', o: ['동학 농민 운동', '갑오개혁', '6·25 전쟁'] },
+        { g: 6, q: '외교로 강동 6주를 얻은 고려의 인물은?', a: '서희', o: ['정몽주', '최영', '김부식'] },
+        { g: 6, q: '해동성국이라 불린 나라는?', a: '발해', o: ['가야', '백제', '고조선'] }
       ];
 
+      const recentQuizKeys = [];
+      function pickByGrade(bank, quizType) {
+        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+        const g = cfg.grade;
+        // 해당 학년(g) 문제를 우선 출제하고, 부족하면 이하 학년 → 전체로 자연스럽게 확장
+        let pool = bank.filter(item => item.g === g);
+        if (pool.length < 4) pool = bank.filter(item => item.g <= g);
+        if (pool.length === 0) pool = bank;
+
+        const fresh = pool.filter(item => !recentQuizKeys.includes(quizType + ':' + item.q));
+        const finalPool = fresh.length > 0 ? fresh : pool;
+        const chosen = finalPool[Math.floor(Math.random() * finalPool.length)];
+        recentQuizKeys.push(quizType + ':' + chosen.q);
+        if (recentQuizKeys.length > 10) recentQuizKeys.shift();
+        return chosen;
+      }
+
       function generateQuestionForStage(quizType) {
-        // 쉬움 모드: 숫자 나라(사칙연산)에서는 나눗셈 없이 덧셈/뺄셈/곱셈 랜덤 출제
-        if (state.difficulty === 'easy' && ['add', 'sub', 'mul', 'div'].includes(quizType)) {
+        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+        const g = cfg.grade;
+
+        // 초3: 숫자 나라(사칙연산)에서는 나눗셈 없이 덧셈/뺄셈/곱셈 랜덤 출제
+        if (g === 3 && ['add', 'sub', 'mul', 'div'].includes(quizType)) {
           const pool = ['add', 'sub', 'mul'];
           quizType = pool[Math.floor(Math.random() * pool.length)];
         }
         if (quizType === 'add') {
-          const a = 12 + Math.floor(Math.random() * 48);
-          const b = 8 + Math.floor(Math.random() * 39);
+          const maxA = g === 3 ? 35 : (g === 4 ? 75 : (g === 5 ? 160 : 320));
+          const maxB = g === 3 ? 25 : (g === 4 ? 55 : (g === 5 ? 120 : 250));
+          const a = 6 + Math.floor(Math.random() * maxA);
+          const b = 5 + Math.floor(Math.random() * maxB);
           const ans = a + b;
           const set = new Set([ans]);
           while (set.size < 4) {
             const d = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1) * (Math.random() < 0.4 ? 10 : 1);
             if (ans + d > 0) set.add(ans + d);
           }
-          return { text: `${a} + ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+          return { text: `[초${g}] ${a} + ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
         }
         if (quizType === 'sub') {
-          let a = 25 + Math.floor(Math.random() * 65);
-          let b = 5 + Math.floor(Math.random() * Math.max(5, Math.min(35, a - 6)));
+          const base = g === 3 ? 20 : (g === 4 ? 45 : (g === 5 ? 120 : 240));
+          let a = base + Math.floor(Math.random() * (base * 1.4));
+          let b = 5 + Math.floor(Math.random() * Math.max(5, Math.min(base, a - 4)));
           if (b >= a) { const tmp = a; a = b + 1; b = tmp; }
           const ans = a - b; // 항상 1 이상 (음수 없음)
           const set = new Set([ans]);
@@ -2730,24 +2975,24 @@
             const d = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1) * (Math.random() < 0.4 ? 10 : 1);
             if (ans + d > 0) set.add(ans + d);
           }
-          return { text: `${a} - ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+          return { text: `[초${g}] ${a} - ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
         }
         if (quizType === 'div') {
-          const b = 2 + Math.floor(Math.random() * 8);
-          const ans = 2 + Math.floor(Math.random() * 9);
+          const b = 2 + Math.floor(Math.random() * (g >= 5 ? 11 : 8));
+          const ans = 2 + Math.floor(Math.random() * (g >= 6 ? 18 : (g === 5 ? 13 : 9)));
           const a = b * ans;
           const set = new Set([ans]);
           while (set.size < 4) {
             const cand = ans + Math.floor(Math.random() * 7) - 3;
             if (cand > 0) set.add(cand);
           }
-          return { text: `${a} ÷ ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+          return { text: `[초${g}] ${a} ÷ ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
         }
         if (quizType === 'eng1' || quizType === 'eng2') {
           const bank = quizType === 'eng1' ? ENG_BASIC : ENG_ADV;
-          const item = bank[Math.floor(Math.random() * bank.length)];
+          const item = pickByGrade(bank, quizType);
           return {
-            text: `영단어의 뜻은?\n"${item.q}"`,
+            text: `[초${item.g}] 영단어의 뜻은?\n"${item.q}"`,
             answer: item.a,
             options: [item.a, ...item.o],
             isText: true
@@ -2762,18 +3007,17 @@
           his: HIS_BANK
         };
         if (bankMap[quizType]) {
-          const bank = bankMap[quizType];
-          const item = bank[Math.floor(Math.random() * bank.length)];
+          const item = pickByGrade(bankMap[quizType], quizType);
           return {
-            text: item.q,
+            text: `[초${item.g}] ${item.q}`,
             answer: item.a,
             options: [item.a, ...item.o],
             isText: true
           };
         }
-        // 기본: mul (곱셈 / 구구단)
-        const a = 2 + Math.floor(Math.random() * 8);
-        const b = 2 + Math.floor(Math.random() * 8);
+        // 기본: mul (곱셈) — 학년별 난이도 상향
+        const a = (g >= 5 ? 6 : 2) + Math.floor(Math.random() * (g >= 6 ? 14 : (g === 5 ? 10 : 8)));
+        const b = 2 + Math.floor(Math.random() * (g >= 6 ? 11 : 8));
         const ans = a * b;
         const set = new Set([ans]);
         const near = [a * (b + 1), a * Math.max(1, b - 1), (a + 1) * b, Math.max(1, a - 1) * b, ans + 2, ans - 2, ans + 10, Math.max(2, ans - 10)];
@@ -2782,7 +3026,7 @@
           if (pick > 0 && pick !== ans) set.add(pick);
           else set.add(Math.max(2, ans + Math.floor(Math.random() * 14) - 7));
         }
-        return { text: `${a} × ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+        return { text: `[초${g}] ${a} × ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
       }
 
       function stopQuizTimer() {
@@ -2794,7 +3038,7 @@
 
       function startQuizTimer() {
         stopQuizTimer();
-        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         quizState.maxTime = diff.quizSec;
         quizState.timer = diff.quizSec;
         updateQuizTimerUI();
@@ -2828,7 +3072,7 @@
       function handleQuizTimeout() {
         if (quizState.locked) return;
         quizState.locked = true;
-        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         SFX.playWrong();
         quizCard.classList.remove('wrong-shake');
         void quizCard.offsetWidth;
@@ -2869,7 +3113,7 @@
 
       function renderQuestion() {
         const stg = STAGES[state.stageIdx] || STAGES[0];
-        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         quizState.retriesLeft = diff.maxRetries || 0;
         quizDots.innerHTML = '';
         for (let i = 0; i < quizState.needed; i++) {
@@ -2913,6 +3157,7 @@
               if (state.weaponLevel < 5) {
                 state.weaponLevel++;
                 state.shield = Math.min(state.maxShield, state.shield + 28);
+                if (state.maxAmmo !== Infinity) state.ammo = Math.min(state.maxAmmo, state.ammo + 18);
                 syncTurretVisuals(state.weaponLevel);
                 showBanner(`🔥 LEVEL UP! ${WEAPON_TIERS[state.weaponLevel].name}`);
               } else {
@@ -2983,6 +3228,22 @@
         const w = WEAPON_TIERS[Math.min(5, state.weaponLevel)];
         weaponBadge.textContent = state.overdriveTimer > 0 ? `${w.name} ⚡` : w.name;
         weaponBadge.className = 'weapon-tier-badge ' + w.cls;
+
+        if (state.maxAmmo === Infinity) {
+          ammoBadge.textContent = '🔋 ∞';
+          ammoBadge.className = 'ammo-badge';
+        } else {
+          ammoBadge.textContent = `🔋 ${state.ammo}/${state.maxAmmo}`;
+          ammoBadge.className = 'ammo-badge' + (state.ammo <= 0 ? ' empty' : (state.ammo <= 12 ? ' low' : ''));
+        }
+
+        if (state.activeElem && state.elemTimer > 0 && ELEMENT_TYPES[state.activeElem]) {
+          const el = ELEMENT_TYPES[state.activeElem];
+          elemBadge.textContent = `${el.icon} ${el.name} ${Math.ceil(state.elemTimer)}s`;
+          elemBadge.classList.remove('hidden');
+        } else {
+          elemBadge.classList.add('hidden');
+        }
       }
 
       function drawRadar(nowSec) {
@@ -3108,6 +3369,39 @@
         }
       }
 
+      function collectPickup(c) {
+        const idx = cores.indexOf(c);
+        if (idx === -1) return;
+        const pos = c.mesh.position.clone();
+        const itemType = c.itemType || 'core';
+        scene.remove(c.mesh);
+        cores.splice(idx, 1);
+
+        if (itemType === 'ammo') {
+          const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+          const add = diff.ammoPack || 24;
+          if (state.maxAmmo !== Infinity) state.ammo = Math.min(state.maxAmmo, state.ammo + add);
+          state.shield = Math.min(state.maxShield, state.shield + 8);
+          spawnExplosion(pos, 0x34d399, false);
+          spawnDamagePopup(pos, `+${add}발 보급!`, '#6ee7b7');
+          SFX.playChime([523.25, 659.25, 783.99]);
+          showBanner(`📦 탄약 보급 완료! (+${add}발, 실드 +8%)`);
+          updateHUD();
+        } else if (itemType === 'elem' && c.elemKey && ELEMENT_TYPES[c.elemKey]) {
+          const el = ELEMENT_TYPES[c.elemKey];
+          state.activeElem = el.key;
+          state.elemTimer = el.duration;
+          spawnExplosion(pos, el.color, false);
+          spawnDamagePopup(pos, `${el.icon} ${el.name}!`, '#fde047');
+          SFX.playChime([587, 880, 1174]);
+          showBanner(`${el.icon} ${el.name} 장착! (${el.desc})`);
+          updateHUD();
+        } else {
+          spawnExplosion(pos, 0xfde047, false);
+          openQuizTerminal();
+        }
+      }
+
       let lastOverlayUpdateMs = 0;
       function updateOffscreenArrows() {
         const nowMs = performance.now();
@@ -3118,8 +3412,8 @@
         const W = window.innerWidth, H = window.innerHeight;
         const pad = 28;
         const targets = [
-          ...cores.map(c => ({ pos: c.mesh.position, isCore: true })),
-          ...enemies.slice(0, 5).map(e => ({ pos: e.mesh.position, isCore: false }))
+          ...cores.map(c => ({ pos: c.mesh.position, isCore: true, ref: c })),
+          ...enemies.slice(0, 5).map(e => ({ pos: e.mesh.position, isCore: false, ref: null }))
         ];
 
         targets.forEach(t => {
@@ -3127,16 +3421,36 @@
           const inFront = p.z < 1;
           const onScreen = inFront && Math.abs(p.x) < 0.92 && Math.abs(p.y) < 0.92;
           if (onScreen) {
-            // 화면 안에 코어 아이템이 있고 코칭 중(또는 저레벨)이면 바로 위에 배지 표시
-            if (t.isCore && (state.coachActive || state.weaponLevel < 5)) {
+            if (t.isCore && t.ref) {
               const bx = (p.x * 0.5 + 0.5) * W;
               const by = (-p.y * 0.5 + 0.5) * H;
-              const beacon = document.createElement('div');
-              beacon.className = 'core-beacon';
-              beacon.textContent = state.coachActive ? '👇 이 아이템을 먹어! (LV UP)' : '⚡ LV UP 코어!';
-              beacon.style.left = `${Math.max(76, Math.min(W - 76, bx))}px`;
-              beacon.style.top = `${Math.max(90, Math.min(H - 110, by - 22))}px`;
-              coreBeaconLayer.appendChild(beacon);
+              const it = t.ref.itemType || 'core';
+              if (it === 'ammo') {
+                const beacon = document.createElement('div');
+                beacon.className = 'core-beacon ammo';
+                beacon.textContent = state.ammo <= 0 ? '📦 터치해서 보급!' : '📦 탄약 보급!';
+                beacon.style.pointerEvents = 'auto';
+                beacon.style.cursor = 'pointer';
+                beacon.addEventListener('click', (e) => { e.stopPropagation(); collectPickup(t.ref); });
+                beacon.style.left = `${Math.max(76, Math.min(W - 76, bx))}px`;
+                beacon.style.top = `${Math.max(90, Math.min(H - 110, by - 22))}px`;
+                coreBeaconLayer.appendChild(beacon);
+              } else if (it === 'elem' && t.ref.elemKey && ELEMENT_TYPES[t.ref.elemKey]) {
+                const el = ELEMENT_TYPES[t.ref.elemKey];
+                const beacon = document.createElement('div');
+                beacon.className = 'core-beacon elem';
+                beacon.textContent = `${el.icon} ${el.name}!`;
+                beacon.style.left = `${Math.max(76, Math.min(W - 76, bx))}px`;
+                beacon.style.top = `${Math.max(90, Math.min(H - 110, by - 22))}px`;
+                coreBeaconLayer.appendChild(beacon);
+              } else if (state.coachActive || state.weaponLevel < 5) {
+                const beacon = document.createElement('div');
+                beacon.className = 'core-beacon';
+                beacon.textContent = state.coachActive ? '👇 이 아이템을 먹어! (LV UP)' : '⚡ LV UP 코어!';
+                beacon.style.left = `${Math.max(76, Math.min(W - 76, bx))}px`;
+                beacon.style.top = `${Math.max(90, Math.min(H - 110, by - 22))}px`;
+                coreBeaconLayer.appendChild(beacon);
+              }
             }
             return;
           }
@@ -3184,13 +3498,24 @@
 
         if (state.phase === 'PLAYING') {
           state.elapsed += dt;
+          if (state.emptyBeepCd > 0) state.emptyBeepCd -= dt;
           if (state.overdriveTimer > 0) {
             state.overdriveTimer = Math.max(0, state.overdriveTimer - dt);
             if (state.overdriveTimer === 0) updateHUD();
           }
+          if (state.elemTimer > 0) {
+            const prevSec = Math.ceil(state.elemTimer);
+            state.elemTimer = Math.max(0, state.elemTimer - dt);
+            if (state.elemTimer === 0) {
+              state.activeElem = null;
+              updateHUD();
+            } else if (Math.ceil(state.elemTimer) !== prevSec) {
+              updateHUD();
+            }
+          }
 
-          // 스테이지 진행 (난이도별 스폰 템포 조절)
-          const diffCfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+          // 스테이지 진행 (학년별 스폰 템포 조절)
+          const diffCfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
           const curStg = STAGES[state.stageIdx] || STAGES[0];
           state.wave = state.stageIdx + 1;
 
@@ -3198,7 +3523,7 @@
           if (state.fireCooldown > 0) state.fireCooldown -= dt;
           if (state.isFiring && state.fireCooldown <= 0) fireWeapon();
 
-          // 적기 & 코어 스폰
+          // 적기 & 아이템 스폰 (퀴즈 코어 + 탄약 보급 + 속성 무기)
           state.spawnTimer -= dt;
           const maxEnemies = state.stagePhase === 'boss' ? 5 : (state.stagePhase === 'midboss' ? 6 : 8 + state.stageIdx);
           if (state.spawnTimer <= 0 && enemies.length < maxEnemies) {
@@ -3208,7 +3533,19 @@
           state.coreTimer -= dt;
           if (state.coreTimer <= 0) {
             spawnQuantumCore();
-            state.coreTimer = 10.5 + Math.random() * 3.5;
+            state.coreTimer = 11.0 + Math.random() * 3.5;
+          }
+          if (state.maxAmmo !== Infinity) {
+            state.ammoItemTimer -= dt;
+            if (state.ammoItemTimer <= 0) {
+              spawnAmmoItem(state.ammo <= 12);
+              state.ammoItemTimer = state.ammo <= 14 ? 7.5 : 13.5;
+            }
+          }
+          state.elemItemTimer -= dt;
+          if (state.elemItemTimer <= 0) {
+            spawnElemItem(false);
+            state.elemItemTimer = 12 + Math.random() * 5;
           }
 
           // 스마트 조준점 락온 & 곡선 HP 아크 업데이트
@@ -3222,7 +3559,15 @@
               SFX.playLockBeep();
             }
             if (lock.type === 'core') {
-              reticleTargetTag.textContent = `⚡ 황금 코어 (${curStg.short} 퀴즈)`;
+              const it = lock.target.itemType || 'core';
+              if (it === 'ammo') {
+                reticleTargetTag.textContent = '📦 탄약 보급 상자 (+탄약/실드)';
+              } else if (it === 'elem' && lock.target.elemKey && ELEMENT_TYPES[lock.target.elemKey]) {
+                const el = ELEMENT_TYPES[lock.target.elemKey];
+                reticleTargetTag.textContent = `${el.icon} ${el.name} (${el.desc})`;
+              } else {
+                reticleTargetTag.textContent = `⚡ 황금 코어 (${curStg.short} 퀴즈)`;
+              }
               retHpTrack.setAttribute('opacity', '0');
               retHpArc.setAttribute('opacity', '0');
             } else {
@@ -3251,7 +3596,9 @@
               continue;
             }
             toP.normalize();
-            e.mesh.position.addScaledVector(toP, e.speed * dt);
+            if (e.freezeTimer && e.freezeTimer > 0) e.freezeTimer = Math.max(0, e.freezeTimer - dt);
+            const spdScale = (e.freezeTimer && e.freezeTimer > 0) ? 0.42 : 1.0;
+            e.mesh.position.addScaledVector(toP, e.speed * spdScale * dt);
             e.phase += dt * 2.4;
 
             // 좌우 기동 및 뱅크 회전 (함종별 차별화)
@@ -3348,16 +3695,14 @@
               }
             }
 
-            // 코어 명중
+            // 아이템(코어/탄약/속성) 명중
             let hit = false;
             for (let ci = cores.length - 1; ci >= 0; ci--) {
               const c = cores[ci];
               if (p.mesh.position.distanceTo(c.mesh.position) < c.radius) {
-                spawnExplosion(c.mesh.position, 0xfde047, false);
-                scene.remove(c.mesh); cores.splice(ci, 1);
                 scene.remove(p.mesh); projectiles.splice(i, 1);
                 hit = true;
-                openQuizTerminal();
+                collectPickup(c);
                 break;
               }
             }
@@ -3368,9 +3713,27 @@
               const e = enemies[ei];
               if (p.mesh.position.distanceTo(e.mesh.position) < e.radius) {
                 e.hp -= p.dmg;
+                if (p.elemKey === 'ice') {
+                  e.freezeTimer = 2.6;
+                } else if (p.elemKey === 'missile') {
+                  // 미사일 고폭발 범위 피해
+                  enemies.forEach((other) => {
+                    if (other !== e && other.mesh.position.distanceTo(e.mesh.position) < 9.5) {
+                      other.hp -= p.dmg * 0.5;
+                    }
+                  });
+                  spawnExplosion(e.mesh.position, 0xfb923c, true);
+                } else if (p.elemKey === 'shock') {
+                  // 전격 연쇄 번개: 가장 가까운 주변 적 1기 추가 타격
+                  const nearby = enemies.find(other => other !== e && other.mesh.position.distanceTo(e.mesh.position) < 12);
+                  if (nearby) {
+                    nearby.hp -= p.dmg * 0.65;
+                    spawnDamagePopup(nearby.mesh.position, `⚡ -${Math.round(p.dmg * 6.5)}`, '#fde047');
+                  }
+                }
                 SFX.playMetalHit();
                 spawnExplosion(p.mesh.position, p.colorHex, false);
-                spawnDamagePopup(p.mesh.position, `-${Math.round(p.dmg * 10)}`, '#e0f2fe');
+                spawnDamagePopup(p.mesh.position, `-${Math.round(p.dmg * 10)}`, p.elemKey === 'ice' ? '#67e8f9' : (p.elemKey === 'shock' ? '#fde047' : '#e0f2fe'));
                 scene.remove(p.mesh); projectiles.splice(i, 1);
 
                 if (e.hp <= 0) {
@@ -3585,12 +3948,14 @@
         gyroModal.classList.remove('hidden');
       });
 
-      // 난이도 선택 버튼
+      // 학년 / 난이도 선택 버튼 (초3~초6)
       document.querySelectorAll('.diff-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          state.difficulty = btn.dataset.diff || 'normal';
+          state.difficulty = btn.dataset.diff || 'g3';
+          const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
+          diffHint.textContent = cfg.hint;
         });
       });
 
@@ -3603,6 +3968,11 @@
         state.wave = state.stageIdx + 1;
         state.spawnTimer = 0.7;
         state.coreTimer = 6.5;
+        state.ammoItemTimer = 10.0;
+        state.elemItemTimer = 7.5;
+        if (state.maxAmmo !== Infinity) {
+          state.ammo = Math.min(state.maxAmmo, state.ammo + 20);
+        }
         state.timeSinceUpgrade = 0;
         state.coachActive = false;
         coachBubble.classList.remove('show');
@@ -3629,7 +3999,7 @@
         smartReticle.classList.add('hidden');
         edgeIndicators.innerHTML = '';
         document.getElementById('vicScore').textContent = String(state.score);
-        document.getElementById('vicDiff').textContent = (DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal).label;
+        document.getElementById('vicDiff').textContent = (DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3).label;
         document.getElementById('vicKills').textContent = `${state.kills}대`;
         document.getElementById('vicSolved').textContent = `${state.solvedCount}문제`;
         victoryScreen.classList.remove('hidden');
@@ -3639,8 +4009,14 @@
       function startGame() {
         stopQuizTimer();
         clearWorld();
+        const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
         const selectedStage = parseInt(stageSelect.value || '0', 10) || 0;
         state.shield = 100;
+        state.maxAmmo = cfg.maxAmmo;
+        state.ammo = cfg.maxAmmo;
+        state.activeElem = null;
+        state.elemTimer = 0;
+        state.emptyBeepCd = 0;
         state.score = 0;
         state.weaponLevel = 1;
         state.overdriveTimer = 0;
@@ -3679,7 +4055,7 @@
         smartReticle.classList.add('hidden');
         edgeIndicators.innerHTML = '';
         const stg = STAGES[state.stageIdx] || STAGES[0];
-        document.getElementById('goStageDesc').textContent = `도달: ${stg.id}단계 · ${stg.name} (${(DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal).label})`;
+        document.getElementById('goStageDesc').textContent = `도달: ${stg.id}단계 · ${stg.name} (${(DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3).label})`;
         document.getElementById('goScore').textContent = String(state.score);
         document.getElementById('goLevel').textContent = `LV.${state.weaponLevel}`;
         document.getElementById('goKills').textContent = `${state.kills}대`;
