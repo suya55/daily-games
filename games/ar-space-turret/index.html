@@ -922,11 +922,41 @@
       padding: 3px 9px;
       white-space: nowrap;
     }
+    /* 타임워프 스테이지 전환 효과 */
+    #warpCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 40;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    #warpCanvas.active { opacity: 1; }
+    #warpLabel {
+      position: fixed;
+      inset: 0;
+      z-index: 41;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      font-size: clamp(1.35rem, 6vw, 2.2rem);
+      font-weight: 900;
+      color: #fff;
+      text-align: center;
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.95), 0 0 42px rgba(253, 224, 71, 0.75);
+    }
+    #warpLabel.active { opacity: 1; }
   </style>
 </head>
 <body>
   <!-- 후면 카메라 AR 피드 -->
   <video id="arVideo" autoplay playsinline muted></video>
+  <canvas id="warpCanvas"></canvas>
+  <div id="warpLabel"></div>
 
   <!-- Three.js 투명 WebGL 3D 캔버스 -->
   <canvas id="webglCanvas"></canvas>
@@ -2323,9 +2353,12 @@
         yaw: 0, pitch: 0,
         gyroQuat: new THREE.Quaternion(),
         yawOffsetQuat: new THREE.Quaternion(),
+        targetQuat: new THREE.Quaternion(),
+        smoothQuat: new THREE.Quaternion(),
         rawEuler: new THREE.Euler(),
         dragging: false, lastX: 0, lastY: 0,
-        needsInitialRecenter: true
+        needsInitialRecenter: true,
+        quatReady: false
       };
       const zee = new THREE.Vector3(0, 0, 1);
       const q0 = new THREE.Quaternion();
@@ -2357,9 +2390,17 @@
         }
       }
 
-      function updateCameraOrientation() {
+      function updateCameraOrientation(dt = 0.016) {
         if (state.hasGyro) {
-          camera.quaternion.copy(lookCtrl.yawOffsetQuat).multiply(lookCtrl.gyroQuat);
+          lookCtrl.targetQuat.copy(lookCtrl.yawOffsetQuat).multiply(lookCtrl.gyroQuat);
+          if (!lookCtrl.quatReady) {
+            lookCtrl.smoothQuat.copy(lookCtrl.targetQuat);
+            lookCtrl.quatReady = true;
+          } else {
+            const alpha = 1 - Math.exp(-15 * dt);
+            lookCtrl.smoothQuat.slerp(lookCtrl.targetQuat, alpha);
+          }
+          camera.quaternion.copy(lookCtrl.smoothQuat);
         } else {
           camera.rotation.order = 'YXZ';
           camera.rotation.y = lookCtrl.yaw;
@@ -2400,6 +2441,7 @@
       const projectiles = [];
       const particles = [];
       const shockwaves = [];
+      const dyingEnemies = [];
       let entityUid = 1;
 
       function getSpawnPos(minD, maxD) {
@@ -2638,38 +2680,128 @@
       /* ======================================================================
          12. 다단계 폭발 VFX, 파편, 데미지 팝업
          ====================================================================== */
-      function spawnExplosion(pos, colorHex, big) {
+      function spawnExplosion(pos, colorHex, big, elemKey = null) {
+        const style = elemKey || (['standard', 'doubleRing', 'shatter'][Math.floor(Math.random() * 3)]);
+        const flashTex = elemKey === 'ice' ? glowCyan
+          : (elemKey === 'flame' || elemKey === 'missile' ? glowRed
+          : (elemKey === 'shock' ? glowGold
+          : (elemKey === 'laser' ? glowCyan : (big ? glowOrange : glowGold))));
+
         // 1) 코어 플래시
-        const flash = makeGlowSprite(big ? glowOrange : glowGold, big ? 7.5 : 3.8);
+        const flash = makeGlowSprite(flashTex, big ? 8.2 : (elemKey === 'missile' ? 6.4 : 4.1));
         flash.position.copy(pos);
         scene.add(flash);
-        particles.push({ mesh: flash, vel: new THREE.Vector3(), rotVel: null, life: 0.24, maxLife: 0.24, isSprite: true });
+        particles.push({ mesh: flash, vel: new THREE.Vector3(), rotVel: null, life: elemKey === 'laser' ? 0.18 : 0.28, maxLife: 0.28, isSprite: true });
 
-        // 2) 확장 3D 충격파 링
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.4, 0.75, 28),
-          new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
-        );
-        ring.position.copy(pos);
-        ring.lookAt(camera.position);
-        scene.add(ring);
-        shockwaves.push({ mesh: ring, life: 0.45, maxLife: 0.45, maxScale: big ? 11 : 5.2 });
-
-        // 3) 회전하는 3D 금속 장갑 파편 + 불꽃 스파크
-        const count = big ? 34 : 16;
-        for (let i = 0; i < count; i++) {
-          const isShard = i < count * 0.45;
-          const m = new THREE.Mesh(
-            isShard ? new THREE.BoxGeometry(0.38, 0.08, 0.28) : new THREE.OctahedronGeometry(0.16, 0),
-            isShard ? matDarkMetal : new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : colorHex, transparent: true })
+        // 2) 확장 3D 충격파 링 (속성/스타일별 1~2중 링)
+        const ringColor = elemKey === 'ice' ? 0x67e8f9
+          : (elemKey === 'flame' ? 0xf97316
+          : (elemKey === 'shock' ? 0xfde047
+          : (elemKey === 'missile' ? 0xfb923c
+          : (elemKey === 'laser' ? 0x38bdf8 : colorHex))));
+        const ringCount = (big || style === 'doubleRing' || elemKey === 'missile' || elemKey === 'shock') ? 2 : 1;
+        for (let ri = 0; ri < ringCount; ri++) {
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.4 + ri * 0.25, 0.78 + ri * 0.18, 28),
+            new THREE.MeshBasicMaterial({ color: ri === 1 ? 0xffffff : ringColor, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
           );
+          ring.position.copy(pos);
+          ring.lookAt(camera.position);
+          if (ri === 1) ring.rotateZ(Math.PI / 4);
+          scene.add(ring);
+          shockwaves.push({
+            mesh: ring,
+            life: 0.42 + ri * 0.14,
+            maxLife: 0.42 + ri * 0.14,
+            maxScale: (big ? 11.5 : 5.6) + ri * 3.2
+          });
+        }
+
+        // 3) 속성별 회전 파편 / 얼음 결정 / 불꽃 / 전기 스파크
+        const count = big ? 36 : (elemKey === 'missile' ? 28 : 18);
+        for (let i = 0; i < count; i++) {
+          let m;
+          const isShard = i < count * 0.45;
+          if (elemKey === 'ice') {
+            m = new THREE.Mesh(
+              new THREE.OctahedronGeometry(isShard ? 0.28 : 0.16, 0),
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xe0f2fe : 0x22d3ee, transparent: true, opacity: 0.95 })
+            );
+          } else if (elemKey === 'flame') {
+            m = makeGlowSprite(i % 2 === 0 ? glowRed : glowOrange, 0.85 + Math.random() * 0.65);
+          } else if (elemKey === 'shock') {
+            m = new THREE.Mesh(
+              new THREE.BoxGeometry(0.12, 0.12, 0.65),
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : 0x67e8f9, transparent: true, opacity: 1 })
+            );
+          } else {
+            m = new THREE.Mesh(
+              isShard ? new THREE.BoxGeometry(0.42, 0.08, 0.3) : new THREE.OctahedronGeometry(0.18, 0),
+              isShard ? matDarkMetal : new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : ringColor, transparent: true })
+            );
+          }
           m.position.copy(pos);
           const vel = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
-            .normalize().multiplyScalar((big ? 11 : 6.5) + Math.random() * 9);
-          const rotVel = new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8);
+            .normalize().multiplyScalar((big ? 11.5 : 6.8) + Math.random() * 9.5);
+          if (elemKey === 'flame') vel.y += 4.5;
+          if (elemKey === 'ice') vel.y -= 2.5;
+          const rotVel = elemKey === 'flame' ? null : new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9);
           scene.add(m);
-          particles.push({ mesh: m, vel, rotVel, life: 0.55 + Math.random() * 0.4, maxLife: 0.95, isSprite: false });
+          particles.push({ mesh: m, vel, rotVel, life: 0.55 + Math.random() * 0.42, maxLife: 0.97, isSprite: elemKey === 'flame' });
         }
+      }
+
+      // 무기 속성별 파괴 연출 (얼음: 얼어서 추락 / 불: 타오르며 상승 / 전격: 감전 경련 / 미사일: 대폭발 / 레이저: 증발)
+      function triggerEnemyDeath(e, elemKey) {
+        const big = e.tier === 'cruiser' || e.isMidBoss || e.isBoss;
+        const baseColor = new THREE.Color(e.radarColor).getHex();
+        SFX.playExplosion(big || elemKey === 'missile');
+
+        if (elemKey === 'ice' && !e.isBoss) {
+          // 빙속 처치: 차갑게 얼어붙어 아래로 빙글빙글 추락한 뒤 산산조각!
+          const iceShell = new THREE.Mesh(
+            new THREE.OctahedronGeometry(Math.max(1.2, e.radius * 0.92), 0),
+            new THREE.MeshBasicMaterial({ color: 0x67e8f9, wireframe: false, transparent: true, opacity: 0.52 })
+          );
+          e.mesh.add(iceShell);
+          dyingEnemies.push({
+            mesh: e.mesh, kind: 'ice', life: 0.95, maxLife: 0.95,
+            vel: new THREE.Vector3((Math.random() - 0.5) * 1.5, -2.0, 0),
+            spin: new THREE.Vector3(2.2, 1.5, 3.0),
+            tick: 0, colorHex: 0x67e8f9, big
+          });
+          spawnDamagePopup(e.mesh.position, '❄️ 빙결 추락!', '#67e8f9');
+          return;
+        }
+
+        if (elemKey === 'flame' && !e.isBoss) {
+          // 화염 처치: 불길에 휩싸여 타오르며 위로 떠오른 뒤 폭발!
+          dyingEnemies.push({
+            mesh: e.mesh, kind: 'flame', life: 0.78, maxLife: 0.78,
+            vel: new THREE.Vector3((Math.random() - 0.5) * 1.2, 3.8, 0),
+            spin: new THREE.Vector3(1.2, 3.6, 2.4),
+            tick: 0, colorHex: 0xf97316, big
+          });
+          spawnDamagePopup(e.mesh.position, '🔥 화염 연소!', '#fb923c');
+          return;
+        }
+
+        if (elemKey === 'shock' && !e.isBoss) {
+          // 전격 처치: 짜릿하게 떨리며 전기 스파크를 튀긴 뒤 폭발!
+          dyingEnemies.push({
+            mesh: e.mesh, kind: 'shock', life: 0.52, maxLife: 0.52,
+            basePos: e.mesh.position.clone(),
+            vel: new THREE.Vector3(),
+            spin: new THREE.Vector3(0, 0, 0),
+            tick: 0, colorHex: 0xfde047, big
+          });
+          spawnDamagePopup(e.mesh.position, '⚡ 감전 폭발!', '#fde047');
+          return;
+        }
+
+        // 미사일 / 레이저 / 일반 즉시 폭발
+        spawnExplosion(e.mesh.position, elemKey ? ELEMENT_TYPES[elemKey].color : baseColor, big || elemKey === 'missile', elemKey);
+        scene.remove(e.mesh);
       }
 
       function spawnDamagePopup(worldPos, text, color) {
@@ -2962,7 +3094,7 @@
             const d = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1) * (Math.random() < 0.4 ? 10 : 1);
             if (ans + d > 0) set.add(ans + d);
           }
-          return { text: `[초${g}] ${a} + ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+          return { text: `${a} + ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
         }
         if (quizType === 'sub') {
           const base = g === 3 ? 20 : (g === 4 ? 45 : (g === 5 ? 120 : 240));
@@ -2975,7 +3107,7 @@
             const d = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1) * (Math.random() < 0.4 ? 10 : 1);
             if (ans + d > 0) set.add(ans + d);
           }
-          return { text: `[초${g}] ${a} - ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+          return { text: `${a} - ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
         }
         if (quizType === 'div') {
           const b = 2 + Math.floor(Math.random() * (g >= 5 ? 11 : 8));
@@ -2986,13 +3118,13 @@
             const cand = ans + Math.floor(Math.random() * 7) - 3;
             if (cand > 0) set.add(cand);
           }
-          return { text: `[초${g}] ${a} ÷ ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+          return { text: `${a} ÷ ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
         }
         if (quizType === 'eng1' || quizType === 'eng2') {
           const bank = quizType === 'eng1' ? ENG_BASIC : ENG_ADV;
           const item = pickByGrade(bank, quizType);
           return {
-            text: `[초${item.g}] 영단어의 뜻은?\n"${item.q}"`,
+            text: `영단어의 뜻은?\n"${item.q}"`,
             answer: item.a,
             options: [item.a, ...item.o],
             isText: true
@@ -3009,7 +3141,7 @@
         if (bankMap[quizType]) {
           const item = pickByGrade(bankMap[quizType], quizType);
           return {
-            text: `[초${item.g}] ${item.q}`,
+            text: `${item.q}`,
             answer: item.a,
             options: [item.a, ...item.o],
             isText: true
@@ -3026,7 +3158,7 @@
           if (pick > 0 && pick !== ans) set.add(pick);
           else set.add(Math.max(2, ans + Math.floor(Math.random() * 14) - 7));
         }
-        return { text: `[초${g}] ${a} × ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
+        return { text: `${a} × ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
       }
 
       function stopQuizTimer() {
@@ -3478,11 +3610,11 @@
 
       function animate(now) {
         requestAnimationFrame(animate);
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
         const nowSec = now * 0.001;
         lastTime = now;
 
-        updateCameraOrientation();
+        updateCameraOrientation(dt);
         spaceBackdrop.visible = !state.useARCamera;
 
         // 1인칭 터렛 반동 복원 & 총구 화염 감쇠
@@ -3618,7 +3750,9 @@
             }
             e.mesh.lookAt(0, 0, 0);
             const bankAmp = e.tier === 'interceptor' ? 0.38 : (e.tier === 'saucer' ? 0.12 : (e.tier === 'orbiter' ? 0.22 : 0.16));
-            e.mesh.rotateZ(Math.cos(e.phase) * bankAmp);
+            const targetBank = Math.cos(e.phase) * bankAmp;
+            e.bankAngle = e.bankAngle + (targetBank - e.bankAngle) * (1 - Math.exp(-8 * dt));
+            e.mesh.rotateZ(e.bankAngle);
 
             // 엔진 글로우 펄스 & 센서 회전 (부드러운 전환으로 번쩍임 제거)
             const ap = e.mesh.userData.animParts;
@@ -3738,14 +3872,12 @@
 
                 if (e.hp <= 0) {
                   const big = e.tier === 'cruiser' || e.isMidBoss || e.isBoss;
-                  spawnExplosion(e.mesh.position, new THREE.Color(e.radarColor).getHex(), big);
-                  SFX.playExplosion(big);
                   spawnDamagePopup(e.mesh.position, `+${e.score}`, '#fde047');
                   state.score += e.score;
                   state.kills++;
                   state.stageKills++;
-                  scene.remove(e.mesh);
                   enemies.splice(ei, 1);
+                  triggerEnemyDeath(e, p.elemKey);
 
                   const stg = STAGES[state.stageIdx] || STAGES[0];
                   if (e.isBoss && state.stagePhase === 'boss') {
@@ -3757,7 +3889,11 @@
                       if (state.stageIdx + 1 >= STAGES.length) {
                         showVictory();
                       } else {
-                        enterStage(state.stageIdx + 1);
+                        const nextIdx = state.stageIdx + 1;
+                        const nextStg = STAGES[nextIdx];
+                        playTimeWarp(`🚀 ${nextStg.icon} ${nextStg.name} 워프!`, () => {
+                          enterStage(nextIdx);
+                        });
                       }
                     }, 'ally');
                   } else if (e.isMidBoss && state.stagePhase === 'midboss') {
@@ -3807,6 +3943,55 @@
           updateOffscreenArrows();
         }
 
+        // 속성별 사망 연출 업데이트 (얼어서 추락 / 타오르며 상승 / 감전 경련)
+        for (let i = dyingEnemies.length - 1; i >= 0; i--) {
+          const de = dyingEnemies[i];
+          de.life -= dt;
+          de.tick -= dt;
+          if (de.kind === 'ice') {
+            de.vel.y -= 18 * dt; // 얼어서 중력으로 추락!
+            de.mesh.position.addScaledVector(de.vel, dt);
+            de.mesh.rotation.x += de.spin.x * dt;
+            de.mesh.rotation.z += de.spin.z * dt;
+            if (de.tick <= 0) {
+              de.tick = 0.09;
+              const sp = makeGlowSprite(glowCyan, 0.9);
+              sp.position.copy(de.mesh.position).add(new THREE.Vector3((Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.0));
+              scene.add(sp);
+              particles.push({ mesh: sp, vel: new THREE.Vector3(0, 0.8, 0), rotVel: null, life: 0.3, maxLife: 0.3, isSprite: true });
+            }
+          } else if (de.kind === 'flame') {
+            de.mesh.position.addScaledVector(de.vel, dt);
+            de.mesh.rotation.y += de.spin.y * dt;
+            de.mesh.rotation.z += de.spin.z * dt;
+            if (de.tick <= 0) {
+              de.tick = 0.06;
+              const sp = makeGlowSprite(Math.random() < 0.5 ? glowRed : glowOrange, 1.55);
+              sp.position.copy(de.mesh.position).add(new THREE.Vector3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2));
+              scene.add(sp);
+              particles.push({ mesh: sp, vel: new THREE.Vector3(0, 3.8, 0), rotVel: null, life: 0.38, maxLife: 0.38, isSprite: true });
+            }
+          } else if (de.kind === 'shock') {
+            de.mesh.position.copy(de.basePos).add(new THREE.Vector3(
+              (Math.random() - 0.5) * 0.75,
+              (Math.random() - 0.5) * 0.75,
+              (Math.random() - 0.5) * 0.5
+            ));
+            if (de.tick <= 0) {
+              de.tick = 0.07;
+              const sp = makeGlowSprite(Math.random() < 0.5 ? glowGold : glowCyan, 1.25);
+              sp.position.copy(de.mesh.position);
+              scene.add(sp);
+              particles.push({ mesh: sp, vel: new THREE.Vector3((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0), rotVel: null, life: 0.2, maxLife: 0.2, isSprite: true });
+            }
+          }
+          if (de.life <= 0) {
+            spawnExplosion(de.mesh.position, de.colorHex, de.big, de.kind);
+            scene.remove(de.mesh);
+            dyingEnemies.splice(i, 1);
+          }
+        }
+
         // 파티클 & 충격파 업데이트
         for (let i = particles.length - 1; i >= 0; i--) {
           const pt = particles[i];
@@ -3834,6 +4019,87 @@
         renderer.render(scene, camera);
       }
 
+      // 타임워프(하이퍼스페이스) 스테이지 전환 효과
+      const warpCanvas = document.getElementById('warpCanvas');
+      const warpLabel = document.getElementById('warpLabel');
+      const warpCtx = warpCanvas.getContext('2d');
+
+      function playTimeWarp(labelText, onDone) {
+        state.phase = 'WARP';
+        state.isFiring = false;
+        btnFire.classList.remove('firing');
+        clearWorld();
+
+        const W = warpCanvas.width = window.innerWidth;
+        const H = warpCanvas.height = window.innerHeight;
+        const cx = W / 2, cy = H / 2;
+        const stars = Array.from({ length: 110 }, () => ({
+          ang: Math.random() * Math.PI * 2,
+          r: 8 + Math.random() * Math.max(W, H) * 0.16,
+          spd: 260 + Math.random() * 520,
+          col: Math.random() < 0.35 ? '#fde047' : (Math.random() < 0.65 ? '#38bdf8' : '#ffffff')
+        }));
+
+        warpLabel.textContent = labelText || 'TIME WARP!';
+        warpCanvas.classList.add('active');
+        warpLabel.classList.add('active');
+        SFX.playChime([440, 587, 784, 1046, 1318]);
+
+        const startMs = performance.now();
+        const durMs = 1350;
+
+        function stepWarp(nowMs) {
+          const t = Math.min(1, (nowMs - startMs) / durMs);
+          // 카메라 FOV: 빨려 들어가는 워프 줌(66 -> 104 -> 52 -> 66)
+          if (t < 0.55) {
+            camera.fov = 66 + (t / 0.55) * 38;
+          } else {
+            const u = (t - 0.55) / 0.45;
+            camera.fov = 104 - Math.sin(u * Math.PI * 0.5) * 38;
+          }
+          camera.updateProjectionMatrix();
+
+          warpCtx.fillStyle = `rgba(3, 10, 26, ${t < 0.85 ? 0.32 : 0.45})`;
+          warpCtx.fillRect(0, 0, W, H);
+
+          const speedBoost = t < 0.5 ? (0.8 + t * 4.5) : (3.0 - (t - 0.5) * 4.2);
+          stars.forEach((st) => {
+            const prevR = st.r;
+            st.r += st.spd * 0.016 * Math.max(0.4, speedBoost);
+            if (st.r > Math.max(W, H) * 0.78) st.r = 10 + Math.random() * 40;
+            const x1 = cx + Math.cos(st.ang) * prevR;
+            const y1 = cy + Math.sin(st.ang) * prevR;
+            const x2 = cx + Math.cos(st.ang) * (st.r + 18 * Math.max(0.6, speedBoost));
+            const y2 = cy + Math.sin(st.ang) * (st.r + 18 * Math.max(0.6, speedBoost));
+            warpCtx.strokeStyle = st.col;
+            warpCtx.lineWidth = 2.1;
+            warpCtx.beginPath();
+            warpCtx.moveTo(x1, y1);
+            warpCtx.lineTo(x2, y2);
+            warpCtx.stroke();
+          });
+
+          // 중간 지점 화이트-시안 플래시
+          if (t > 0.42 && t < 0.62) {
+            const fa = 1 - Math.abs(t - 0.52) / 0.1;
+            warpCtx.fillStyle = `rgba(224, 242, 254, ${Math.max(0, fa * 0.55)})`;
+            warpCtx.fillRect(0, 0, W, H);
+          }
+
+          if (t < 1) {
+            requestAnimationFrame(stepWarp);
+          } else {
+            camera.fov = 66;
+            camera.updateProjectionMatrix();
+            warpCanvas.classList.remove('active');
+            warpLabel.classList.remove('active');
+            warpCtx.clearRect(0, 0, W, H);
+            if (onDone) onDone();
+          }
+        }
+        requestAnimationFrame(stepWarp);
+      }
+
       function applyPlayerDamage(amt) {
         state.shield = Math.max(0, state.shield - amt);
         updateHUD();
@@ -3851,6 +4117,7 @@
          ====================================================================== */
       function clearWorld() {
         enemies.forEach(e => scene.remove(e.mesh)); enemies.length = 0;
+        dyingEnemies.forEach(d => scene.remove(d.mesh)); dyingEnemies.length = 0;
         cores.forEach(c => scene.remove(c.mesh)); cores.length = 0;
         projectiles.forEach(p => scene.remove(p.mesh)); projectiles.length = 0;
         particles.forEach(p => scene.remove(p.mesh)); particles.length = 0;
