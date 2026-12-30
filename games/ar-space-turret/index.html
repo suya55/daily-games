@@ -1184,6 +1184,7 @@
           <div id="stageGoalBadge" class="stage-goal-badge">덧셈 나라 · 0/5</div>
         </div>
         <div class="mini-ctrl-group">
+          <button id="btnFlee" class="mini-ctrl-btn" type="button" style="border-color:rgba(251,191,36,0.65); color:#fde68a;">🏃 도망</button>
           <button id="btnGyro" class="mini-ctrl-btn" type="button">🧭 자이로</button>
           <button id="btnRecenter" class="mini-ctrl-btn" type="button">🎯 정렬</button>
           <button id="btnModeToggle" class="mini-ctrl-btn" type="button">🌌 우주</button>
@@ -1229,6 +1230,7 @@
       <div class="option-group">
         <div class="option-label">출발 스테이지 (초3~6 수준)</div>
         <select id="stageSelect" class="stage-select">
+          <option value="-1" selected>🎲 랜덤 순서 (추천! 매번 새로운 왕국 순서)</option>
           <option value="0">1. 숫자 · 덧셈 나라 (빠른 입문 · 보스 1)</option>
           <option value="1">2. 숫자 · 뺄셈 나라 (보스 1)</option>
           <option value="2">3. 숫자 · 곱셈 나라 (중간보스 + 최종보스)</option>
@@ -1278,6 +1280,7 @@
       <div id="quizEq" class="quiz-eq-box">7 + 8 = ?</div>
       <div id="quizChoices" class="quiz-grid"></div>
       <button id="btnUseHint" type="button">💡 힌트 사용 (오답 2개 제거 · 0개)</button>
+      <button id="btnQuizFlee" type="button" style="width:100%; padding:8px 10px; border-radius:12px; border:1px solid rgba(148,163,184,0.4); background:rgba(15,23,42,0.75); color:#cbd5e1; font-family:inherit; font-size:0.78rem; font-weight:800; cursor:pointer;">🏃 이 분야 어려워요! 다른 왕국으로 도망가기</button>
       <div id="quizFeedback" style="min-height:22px; font-size:0.88rem; font-weight:800;"></div>
     </div>
   </div>
@@ -1853,6 +1856,8 @@
         phase: 'START', // START | DIALOG | PLAYING | QUIZ | GAMEOVER | VICTORY
         difficulty: 'g3',
         stageIdx: 0,
+        stageOrder: [],
+        orderPos: 0,
         stageKills: 0,
         stagePhase: 'normal', // normal | midboss | boss | clearing
         midSpawned: false,
@@ -3935,7 +3940,7 @@
         shieldFill.style.width = `${pct}%`;
         shieldFill.classList.toggle('low', pct <= 30);
         shieldPctText.textContent = `${pct}%`;
-        waveText.textContent = `${stg.id}/${STAGES.length}`;
+        waveText.textContent = `${(state.orderPos || 0) + 1}/${STAGES.length}`;
         scoreText.textContent = String(state.score);
 
         if (state.stagePhase === 'midboss') {
@@ -4524,16 +4529,16 @@
                     showBanner(`🎉 ${stg.name} 클리어!`);
                     updateHUD();
                     showDialogue(stg.clear, () => {
+                      const nextIdx = getNextStageIdx();
                       if (mp.active) {
                         if (mp.isHost) {
-                          showStageResultModal(stg.name, state.stageIdx + 1, true);
+                          showStageResultModal(stg.name, nextIdx === null ? STAGES.length : nextIdx, true);
                         }
                         return;
                       }
-                      if (state.stageIdx + 1 >= STAGES.length) {
+                      if (nextIdx === null) {
                         showVictory();
                       } else {
-                        const nextIdx = state.stageIdx + 1;
                         const nextStg = STAGES[nextIdx];
                         playTimeWarp(`🚀 ${nextStg.icon} ${nextStg.name} 워프!`, () => {
                           enterStage(nextIdx);
@@ -4876,8 +4881,61 @@
         });
       });
 
+      function buildRandomStageOrder(firstVal) {
+        const all = STAGES.map((_, i) => i);
+        for (let i = all.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = all[i]; all[i] = all[j]; all[j] = tmp;
+        }
+        if (firstVal >= 0 && firstVal < STAGES.length) {
+          const filtered = all.filter(x => x !== firstVal);
+          return [firstVal, ...filtered];
+        }
+        return all;
+      }
+
+      function getNextStageIdx() {
+        const nextPos = state.orderPos + 1;
+        if (!state.stageOrder.length || nextPos >= state.stageOrder.length) return null;
+        return state.stageOrder[nextPos];
+      }
+
+      function fleeToNextStage() {
+        if (state.phase !== 'PLAYING' && state.phase !== 'QUIZ') return;
+        if (mp.active && !mp.isHost) {
+          showBanner('방장이 도망치기(다른 왕국 이동)를 선택할 수 있어요!');
+          return;
+        }
+        stopQuizTimer();
+        quizModal.classList.add('hidden');
+
+        // 아직 안 가본 다른 랜덤 스테이지로 이동 (마지막이면 새 랜덤 순서로 재셔플!)
+        let nextIdx = getNextStageIdx();
+        if (nextIdx === null) {
+          const others = STAGES.map((_, i) => i).filter(i => i !== state.stageIdx);
+          nextIdx = others[Math.floor(Math.random() * others.length)];
+          state.stageOrder = buildRandomStageOrder(nextIdx);
+          state.orderPos = 0;
+        } else {
+          state.orderPos++;
+        }
+        const nextStg = STAGES[nextIdx];
+        if (mp.active && mp.isHost) {
+          mpBroadcast({ type: 'advance_stage', nextStageIdx: nextIdx });
+        }
+        showBanner(`🏃 도망치기 성공! ${nextStg.icon} ${nextStg.name}(으)로 이동!`);
+        playTimeWarp(`🏃 도망 워프 → ${nextStg.icon} ${nextStg.name}!`, () => {
+          enterStage(nextIdx);
+        });
+      }
+
+      document.getElementById('btnFlee').addEventListener('click', fleeToNextStage);
+      document.getElementById('btnQuizFlee').addEventListener('click', fleeToNextStage);
+
       function enterStage(idx) {
         state.stageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
+        const posInOrder = state.stageOrder.indexOf(state.stageIdx);
+        if (posInOrder >= 0) state.orderPos = posInOrder;
         state.stageKills = 0;
         state.stageScore = 0;
         stageAskedKeys.clear();
@@ -4944,7 +5002,10 @@
         stopQuizTimer();
         clearWorld();
         const cfg = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.g3;
-        const selectedStage = parseInt(stageSelect.value || '0', 10) || 0;
+        const selectedStage = parseInt(stageSelect.value, 10);
+        state.stageOrder = buildRandomStageOrder(isNaN(selectedStage) ? -1 : selectedStage);
+        state.orderPos = 0;
+        const firstStageIdx = state.stageOrder[0];
         state.shield = 100;
         state.maxAmmo = cfg.maxAmmo;
         state.ammo = cfg.maxAmmo;
@@ -4974,7 +5035,7 @@
         quizModal.classList.add('hidden');
         hudLayer.classList.remove('hidden');
         smartReticle.classList.remove('hidden');
-        enterStage(selectedStage);
+        enterStage(firstStageIdx);
       }
 
       function endGame() {
@@ -5200,7 +5261,13 @@
           renderMpLiveBar();
         } else if (msg.type === 'start_game') {
           mpModal.classList.add('hidden');
-          stageSelect.value = String(msg.stageIdx || 0);
+          if (Array.isArray(msg.stageOrder) && msg.stageOrder.length) {
+            state.stageOrder = msg.stageOrder.slice();
+            state.orderPos = 0;
+            stageSelect.value = String(msg.stageOrder[0]);
+          } else {
+            stageSelect.value = String(msg.stageIdx || 0);
+          }
           Object.values(mp.players).forEach(pl => { pl.score = 0; pl.stageScore = 0; pl.kills = 0; pl.solved = 0; pl.stageWins = 0; });
           launchAR();
         } else if (msg.type === 'coop_kill') {
@@ -5393,9 +5460,12 @@
         }
       });
       btnMpStart.addEventListener('click', () => {
-        const idx = parseInt(stageSelect.value || '0', 10) || 0;
         Object.values(mp.players).forEach(pl => { pl.score = 0; pl.stageScore = 0; pl.kills = 0; pl.solved = 0; pl.stageWins = 0; });
-        mpBroadcast({ type: 'start_game', stageIdx: idx });
+        const orderVal = isNaN(parseInt(stageSelect.value, 10)) ? -1 : parseInt(stageSelect.value, 10);
+        const sharedOrder = buildRandomStageOrder(orderVal);
+        state.stageOrder = sharedOrder;
+        state.orderPos = 0;
+        mpBroadcast({ type: 'start_game', stageOrder: sharedOrder, stageIdx: sharedOrder[0] });
         mpModal.classList.add('hidden');
         launchAR();
       });
