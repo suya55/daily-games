@@ -1316,9 +1316,9 @@
       const coachSubText = document.getElementById('coachSubText');
 
       const DIFFICULTY_CONFIG = {
-        easy:   { label: '쉬움',   hpMul: 0.85, spdMul: 0.88, dmgMul: 0.72, spawnMul: 1.18, quizSec: 12.0, timeoutDmg: 5 },
-        normal: { label: '보통',   hpMul: 1.25, spdMul: 1.08, dmgMul: 1.05, spawnMul: 0.90, quizSec: 9.0,  timeoutDmg: 9 },
-        hard:   { label: '어려움', hpMul: 1.68, spdMul: 1.26, dmgMul: 1.38, spawnMul: 0.72, quizSec: 6.5,  timeoutDmg: 14 }
+        easy:   { label: '쉬움',   hpMul: 0.85, spdMul: 0.88, dmgMul: 0.72, spawnMul: 1.18, quizSec: 0,   timeoutDmg: 0,  maxRetries: 1 },
+        normal: { label: '보통',   hpMul: 1.25, spdMul: 1.08, dmgMul: 1.05, spawnMul: 0.90, quizSec: 9.0, timeoutDmg: 9,  maxRetries: 0 },
+        hard:   { label: '어려움', hpMul: 1.68, spdMul: 1.26, dmgMul: 1.38, spawnMul: 0.72, quizSec: 6.5, timeoutDmg: 14, maxRetries: 0 }
       };
 
       const WEAPON_TIERS = [
@@ -1510,7 +1510,7 @@
         coachMsgIdx: 0
       };
 
-      const quizState = { needed: 1, solved: 0, answer: null, locked: false, timer: 9.0, maxTime: 9.0, intervalId: null };
+      const quizState = { needed: 1, solved: 0, answer: null, locked: false, timer: 9.0, maxTime: 9.0, intervalId: null, retriesLeft: 0 };
       const dialogState = { lines: [], idx: 0, onDone: null, typingTimer: null, fullText: '', isTyping: false };
 
       /* ======================================================================
@@ -2658,6 +2658,8 @@
         quizState.timer = diff.quizSec;
         updateQuizTimerUI();
 
+        if (diff.quizSec <= 0) return;
+
         quizState.intervalId = setInterval(() => {
           if (state.phase !== 'QUIZ' || quizState.locked) return;
           quizState.timer = Math.max(0, quizState.timer - 0.1);
@@ -2670,6 +2672,12 @@
       }
 
       function updateQuizTimerUI() {
+        if (quizState.maxTime <= 0) {
+          quizTimerFill.style.width = '100%';
+          quizTimerFill.classList.remove('danger');
+          quizTimerText.textContent = '∞';
+          return;
+        }
         const pct = Math.max(0, (quizState.timer / quizState.maxTime) * 100);
         quizTimerFill.style.width = `${pct}%`;
         quizTimerFill.classList.toggle('danger', pct <= 32);
@@ -2720,6 +2728,8 @@
 
       function renderQuestion() {
         const stg = STAGES[state.stageIdx] || STAGES[0];
+        const diff = DIFFICULTY_CONFIG[state.difficulty] || DIFFICULTY_CONFIG.normal;
+        quizState.retriesLeft = diff.maxRetries || 0;
         quizDots.innerHTML = '';
         for (let i = 0; i < quizState.needed; i++) {
           const d = document.createElement('div');
@@ -2784,10 +2794,22 @@
           }
         } else {
           btn.classList.add('wrong');
+          btn.disabled = true;
           SFX.playWrong();
           quizCard.classList.remove('wrong-shake');
           void quizCard.offsetWidth;
           quizCard.classList.add('wrong-shake');
+
+          if (quizState.retriesLeft > 0) {
+            quizState.retriesLeft--;
+            quizFeedback.style.color = '#fde047';
+            quizFeedback.textContent = '아쉬워요! 한 번 더 기회! 💪';
+            setTimeout(() => {
+              quizState.locked = false;
+            }, 350);
+            return;
+          }
+
           quizFeedback.style.color = '#fda4af';
           quizFeedback.textContent = `오답! 정답은 "${quizState.answer}" 입니다.`;
           setTimeout(() => {
