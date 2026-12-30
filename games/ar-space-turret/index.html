@@ -2577,6 +2577,11 @@
       ];
 
       function generateQuestionForStage(quizType) {
+        // 쉬움 모드: 숫자 나라(사칙연산)에서는 나눗셈 없이 덧셈/뺄셈/곱셈 랜덤 출제
+        if (state.difficulty === 'easy' && ['add', 'sub', 'mul', 'div'].includes(quizType)) {
+          const pool = ['add', 'sub', 'mul'];
+          quizType = pool[Math.floor(Math.random() * pool.length)];
+        }
         if (quizType === 'add') {
           const a = 12 + Math.floor(Math.random() * 48);
           const b = 8 + Math.floor(Math.random() * 39);
@@ -2589,13 +2594,14 @@
           return { text: `${a} + ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
         }
         if (quizType === 'sub') {
-          const a = 35 + Math.floor(Math.random() * 55);
-          const b = 12 + Math.floor(Math.random() * Math.min(35, a - 10));
-          const ans = a - b;
+          let a = 25 + Math.floor(Math.random() * 65);
+          let b = 5 + Math.floor(Math.random() * Math.max(5, Math.min(35, a - 6)));
+          if (b >= a) { const tmp = a; a = b + 1; b = tmp; }
+          const ans = a - b; // 항상 1 이상 (음수 없음)
           const set = new Set([ans]);
           while (set.size < 4) {
             const d = (Math.floor(Math.random() * 5) + 1) * (Math.random() < 0.5 ? 1 : -1) * (Math.random() < 0.4 ? 10 : 1);
-            if (ans + d >= 0) set.add(ans + d);
+            if (ans + d > 0) set.add(ans + d);
           }
           return { text: `${a} - ${b} = ?`, answer: String(ans), options: Array.from(set).map(String), isText: false };
         }
