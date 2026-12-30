@@ -352,6 +352,96 @@
       border-bottom-color: #fde047;
       filter: drop-shadow(0 0 10px rgba(253, 224, 71, 0.95));
     }
+    .edge-arrow.core.urgent {
+      border-left-width: 12px;
+      border-right-width: 12px;
+      border-bottom-width: 22px;
+      animation: coreArrowPulse 0.65s ease-in-out infinite alternate;
+    }
+    @keyframes coreArrowPulse {
+      from { opacity: 0.7; filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.8)); }
+      to { opacity: 1; filter: drop-shadow(0 0 18px rgba(253, 224, 71, 1)); }
+    }
+
+    /* 코어 아이템 2D 추적 안내 배지 */
+    #coreBeaconLayer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      overflow: hidden;
+    }
+    .core-beacon {
+      position: absolute;
+      transform: translate(-50%, -125%);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.96), rgba(245, 158, 11, 0.96));
+      color: #0b1120;
+      font-size: 0.72rem;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.9);
+      border: 2px solid #fffbeb;
+      animation: beaconBounce 0.65s ease-in-out infinite alternate;
+    }
+    @keyframes beaconBounce {
+      from { transform: translate(-50%, -120%) scale(0.96); }
+      to { transform: translate(-50%, -142%) scale(1.06); }
+    }
+
+    /* 레벨업 / 아이템 획득 도우미 말풍선 */
+    #coachBubble {
+      position: fixed;
+      top: 108px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px) scale(0.92);
+      z-index: 16;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: min(92vw, 390px);
+      padding: 9px 15px;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #fde047;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 22px rgba(250, 204, 21, 0.55);
+      color: #fef9c3;
+      font-size: 0.84rem;
+      font-weight: 900;
+      line-height: 1.25;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #coachBubble.show {
+      opacity: 1;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translateX(-50%) translateY(0) scale(1);
+      animation: coachPulse 0.9s ease-in-out infinite alternate;
+    }
+    #coachBubble .coach-icon {
+      font-size: 1.35rem;
+      line-height: 1;
+      flex-shrink: 0;
+      animation: coachShake 0.7s ease-in-out infinite alternate;
+    }
+    #coachBubble .coach-sub {
+      display: block;
+      font-size: 0.67rem;
+      font-weight: 700;
+      color: #93c5fd;
+      margin-top: 2px;
+    }
+    @keyframes coachPulse {
+      from { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 14px rgba(250, 204, 21, 0.45); }
+      to { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52), 0 0 28px rgba(253, 224, 71, 0.95); }
+    }
+    @keyframes coachShake {
+      from { transform: rotate(-8deg) scale(1); }
+      to { transform: rotate(8deg) scale(1.12); }
+    }
 
     /* 하단 HUD: 360도 레이더 + 대형 발사 버튼 */
     .bottom-controls {
@@ -625,8 +715,16 @@
   </div>
   <div id="damageFlash"></div>
   <div id="edgeIndicators"></div>
+  <div id="coreBeaconLayer"></div>
   <div id="popupLayer"></div>
   <div id="eventBanner">LEVEL UP!</div>
+  <div id="coachBubble" role="status" aria-live="polite">
+    <span class="coach-icon">🤖</span>
+    <span>
+      <span id="coachMainText">이 아이템을 먹어야 돼!</span>
+      <span id="coachSubText" class="coach-sub">황금 코어를 조준해 쏘면 무기가 레벨업돼요</span>
+    </span>
+  </div>
 
   <!-- 스마트 동적 조준점 (SVG 홀로그램 + 곡선 타겟 HP 아크) -->
   <div id="smartReticle" class="hidden">
@@ -924,6 +1022,10 @@
       const quizEq = document.getElementById('quizEq');
       const quizChoices = document.getElementById('quizChoices');
       const quizFeedback = document.getElementById('quizFeedback');
+      const coreBeaconLayer = document.getElementById('coreBeaconLayer');
+      const coachBubble = document.getElementById('coachBubble');
+      const coachMainText = document.getElementById('coachMainText');
+      const coachSubText = document.getElementById('coachSubText');
 
       const WEAPON_TIERS = [
         null,
@@ -953,7 +1055,12 @@
         hasCamera: false,
         useARCamera: false,
         hasGyro: false,
-        lastLockedId: null
+        lastLockedId: null,
+        timeSinceUpgrade: 0,
+        coachActive: false,
+        coachBeepCooldown: 0,
+        coachRotateTimer: 0,
+        coachMsgIdx: 0
       };
 
       const quizState = { needed: 1, solved: 0, answer: 0, locked: false };
@@ -1105,7 +1212,10 @@
 
       // 공용 PBR 머티리얼 & 글로우 텍스처 캐시
       const texScout = createHullTextureSet('#334155', '#475569', '#38bdf8');
+      const texSaucer = createHullTextureSet('#1e3a34', '#2d5a4f', '#34d399');
+      const texOrbiter = createHullTextureSet('#1e293b', '#334155', '#fbbf24');
       const texStriker = createHullTextureSet('#3f3f46', '#52525b', '#f97316');
+      const texCorvette = createHullTextureSet('#172554', '#1e3a8a', '#60a5fa');
       const texCruiser = createHullTextureSet('#2e1065', '#4c1d95', '#c084fc');
       const texBoss = createHullTextureSet('#27272a', '#3f3f46', '#e11d48');
       const texTurret = createHullTextureSet('#1e293b', '#334155', '#22d3ee');
@@ -1114,6 +1224,7 @@
       const matDarkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.35 });
 
       const glowCyan = createGlowTexture('#ffffff', 'rgba(34,211,238,0.85)', 'rgba(6,182,212,0.18)');
+      const glowEmerald = createGlowTexture('#ffffff', 'rgba(52,211,153,0.9)', 'rgba(16,185,129,0.2)');
       const glowOrange = createGlowTexture('#ffffff', 'rgba(251,146,60,0.9)', 'rgba(234,88,12,0.2)');
       const glowGold = createGlowTexture('#ffffff', 'rgba(253,224,71,0.9)', 'rgba(245,158,11,0.2)');
       const glowPurple = createGlowTexture('#ffffff', 'rgba(192,132,252,0.9)', 'rgba(147,51,234,0.2)');
@@ -1257,14 +1368,14 @@
       }
 
       /* ======================================================================
-         7. 정교한 4종 다중 파츠 3D 우주선 모델링
+         7. 정교한 7종 다중 파츠 3D 우주선 모델링 (파워/레벨별 외형 차별화)
          ====================================================================== */
-      function createSpacecraftModel(tier) {
+      function createSpacecraftModel(tier, powerLv = 1) {
         const root = new THREE.Group();
         const animParts = { engines: [], strobes: [], spinners: [] };
 
         if (tier === 'interceptor') {
-          // 1) 바이퍼 인터셉터: 날렵한 침형 동체 + 후퇴 델타익 + 윙렛 + 쌍발 엔진 + 항법등
+          // 1) 바이퍼 인터셉터 (가벼운 제트기): 날렵한 침형 동체 + 후퇴 델타익 + 윙렛 + 쌍발 엔진 + 항법등
           const hullMat = new THREE.MeshStandardMaterial({
             map: texScout.albedo, bumpMap: texScout.bump, bumpScale: 0.04,
             metalness: 0.84, roughness: 0.26
@@ -1316,8 +1427,82 @@
           });
 
           root.add(nose, body, canopy);
+        } else if (tier === 'saucer') {
+          // 2) 에메랄드 UFO (동그란 비행접시): 원반 동체 + 투명 유리 돔 + 회전 외곽 림 라이트 + 하부 빔
+          const hullMat = new THREE.MeshStandardMaterial({
+            map: texSaucer.albedo, bumpMap: texSaucer.bump, bumpScale: 0.04,
+            metalness: 0.88, roughness: 0.18
+          });
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.85, 0.36, 24), hullMat);
+          const lowerDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.05, 0.32, 24), hullMat);
+          lowerDisc.position.y = -0.3;
+
+          const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.92, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+            new THREE.MeshStandardMaterial({
+              color: 0x6ee7b7, emissive: 0x059669, emissiveIntensity: 0.45,
+              metalness: 0.3, roughness: 0.1, transparent: true, opacity: 0.86
+            })
+          );
+          dome.position.y = 0.14;
+
+          const rimSpinner = new THREE.Group();
+          for (let i = 0; i < 8; i++) {
+            const ang = (i / 8) * Math.PI * 2;
+            const bulb = new THREE.Mesh(
+              new THREE.SphereGeometry(0.11, 8, 8),
+              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x34d399 : 0xfef08a })
+            );
+            bulb.position.set(Math.cos(ang) * 1.78, -0.08, Math.sin(ang) * 1.78);
+            rimSpinner.add(bulb);
+            if (i % 2 === 0) animParts.strobes.push(bulb);
+          }
+          animParts.spinners.push(rimSpinner);
+
+          const beamCore = makeGlowSprite(glowEmerald, 1.65);
+          beamCore.position.set(0, -0.62, 0);
+          animParts.engines.push(beamCore);
+
+          root.add(disc, lowerDisc, dome, rimSpinner, beamCore);
+        } else if (tier === 'orbiter') {
+          // 3) 오비터 드론 (구체형 우주선): 금속 구체 코어 + 교차 회전 자이로 링 + 전면 삼발 레이저 노즐
+          const hullMat = new THREE.MeshStandardMaterial({
+            map: texOrbiter.albedo, bumpMap: texOrbiter.bump, bumpScale: 0.04,
+            metalness: 0.86, roughness: 0.22
+          });
+          const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(0.95, 18, 14), hullMat);
+          const eye = new THREE.Mesh(
+            new THREE.SphereGeometry(0.34, 12, 10),
+            new THREE.MeshBasicMaterial({ color: 0xfde047 })
+          );
+          eye.position.set(0, 0, 0.82);
+
+          const ringA = new THREE.Mesh(
+            new THREE.TorusGeometry(1.42, 0.09, 8, 24),
+            new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2 })
+          );
+          const ringB = new THREE.Mesh(
+            new THREE.TorusGeometry(1.68, 0.06, 8, 24),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+          );
+          ringB.rotation.x = Math.PI / 2;
+          animParts.spinners.push(ringA, ringB);
+
+          for (let i = 0; i < 3; i++) {
+            const ang = (i / 3) * Math.PI * 2 + Math.PI / 6;
+            const prong = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.95, 6), matDarkMetal);
+            prong.rotation.x = Math.PI / 2;
+            prong.position.set(Math.cos(ang) * 0.72, Math.sin(ang) * 0.72, 0.98);
+            root.add(prong);
+          }
+
+          const flame = makeGlowSprite(glowGold, 1.35);
+          flame.position.set(0, 0, -1.25);
+          animParts.engines.push(flame);
+
+          root.add(coreSphere, eye, ringA, ringB, flame);
         } else if (tier === 'striker') {
-          // 2) 스트라이커 강습기: 쌍동선 장갑 동체 + 인테이크 + 미사일 랙 + 이온 스러스터
+          // 4) 스트라이커 강습기: 쌍동선 장갑 동체 + 인테이크 + 미사일 랙 + 이온 스러스터
           const hullMat = new THREE.MeshStandardMaterial({
             map: texStriker.albedo, bumpMap: texStriker.bump, bumpScale: 0.05,
             metalness: 0.8, roughness: 0.32
@@ -1357,8 +1542,40 @@
           });
 
           root.add(centerHub, canopy);
+        } else if (tier === 'corvette') {
+          // 5) 쐐기 구축함 (전투 함선 모양): 날카로운 삼각 쐐기 장갑 + 계단식 함교 + 상부 포탑 + 청색 네온
+          const hullMat = new THREE.MeshStandardMaterial({
+            map: texCorvette.albedo, bumpMap: texCorvette.bump, bumpScale: 0.055,
+            metalness: 0.84, roughness: 0.27
+          });
+          const neonMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa });
+
+          const wedge = new THREE.Mesh(new THREE.ConeGeometry(1.85, 4.4, 3), hullMat);
+          wedge.scale.set(1.15, 0.38, 1.0);
+          wedge.rotation.x = Math.PI / 2;
+          wedge.position.z = 0.35;
+
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.45, 2.1), hullMat);
+          deck.position.set(0, 0.32, -0.55);
+
+          const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.28, 8), matDarkMetal);
+          turret.position.set(0, 0.66, 0.1);
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 6), neonMat);
+          barrel.rotation.x = Math.PI / 2;
+          barrel.position.set(0, 0.68, 0.72);
+
+          [-1, 1].forEach(s => {
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 2.2), neonMat);
+            stripe.position.set(s * 0.92, 0.16, -0.45);
+            const fl = makeGlowSprite(glowCyan, 1.35);
+            fl.position.set(s * 0.72, 0, -2.0);
+            animParts.engines.push(fl);
+            root.add(stripe, fl);
+          });
+
+          root.add(wedge, deck, turret, barrel);
         } else if (tier === 'cruiser') {
-          // 3) 헤비 크루저 프리깃: 다층 장갑 선체 + 함교 + 회전 레이더 접시 + 쿼드 엔진
+          // 6) 헤비 크루저 프리깃 (대형 함선): 다층 장갑 선체 + 함교 + 회전 레이더 접시 + 쿼드 엔진
           const hullMat = new THREE.MeshStandardMaterial({
             map: texCruiser.albedo, bumpMap: texCruiser.bump, bumpScale: 0.06,
             metalness: 0.82, roughness: 0.28
@@ -1398,7 +1615,7 @@
 
           root.add(mainHull, prow, bridge, bridgeGlass, dish);
         } else {
-          // 4) 드레드노트 보스 전함: 초대형 계층 장갑 + 크림슨 에너지 도관 + 회전 쉴드 링 + 다중 엔진
+          // 7) 드레드노트 보스 전함: 초대형 계층 장갑 + 크림슨 에너지 도관 + 회전 쉴드 링 + 다중 엔진
           const hullMat = new THREE.MeshStandardMaterial({
             map: texBoss.albedo, bumpMap: texBoss.bump, bumpScale: 0.08,
             metalness: 0.86, roughness: 0.24
@@ -1433,6 +1650,25 @@
           });
 
           root.add(coreHull, upperDeck, shieldRing);
+        }
+
+        // 파워 레벨(LV.2 이상)별 시각적 차별화: 강화 에너지 링 & 미세 스케일 업
+        if (powerLv >= 2 && tier !== 'boss') {
+          const rankColors = { 2: 0x38bdf8, 3: 0xfbbf24, 4: 0xc084fc, 5: 0xf43f5e };
+          const ringRadius = tier === 'cruiser' ? 2.55 : (tier === 'corvette' ? 2.25 : 1.9);
+          const rankRing = new THREE.Mesh(
+            new THREE.TorusGeometry(ringRadius, 0.05 + powerLv * 0.012, 6, 28),
+            new THREE.MeshBasicMaterial({
+              color: rankColors[Math.min(5, powerLv)] || 0xfde047,
+              transparent: true,
+              opacity: 0.72
+            })
+          );
+          rankRing.position.set(0, 0, -0.1);
+          animParts.spinners.push(rankRing);
+          root.add(rankRing);
+          const sBoost = 1 + Math.min(0.28, (powerLv - 1) * 0.07);
+          root.scale.setScalar(sBoost);
         }
 
         root.userData.animParts = animParts;
@@ -1566,40 +1802,61 @@
         let tier = forcedTier;
         if (!tier) {
           const r = Math.random();
-          if (w >= 3 && r < 0.28) tier = 'cruiser';
-          else if (w >= 2 && r < 0.62) tier = 'striker';
-          else tier = 'interceptor';
+          if (w === 1) {
+            tier = r < 0.45 ? 'interceptor' : (r < 0.82 ? 'saucer' : 'orbiter');
+          } else if (w === 2) {
+            tier = r < 0.28 ? 'interceptor' : (r < 0.54 ? 'saucer' : (r < 0.74 ? 'orbiter' : (r < 0.90 ? 'striker' : 'corvette')));
+          } else {
+            tier = r < 0.16 ? 'interceptor'
+              : (r < 0.34 ? 'saucer'
+              : (r < 0.50 ? 'orbiter'
+              : (r < 0.68 ? 'striker'
+              : (r < 0.84 ? 'corvette' : 'cruiser'))));
+          }
         }
 
         const spec = {
-          interceptor: { name: '바이퍼 인터셉터', hp: 2.2 + w * 0.4, speed: 5.5 + w * 0.22, radius: 1.65, score: 120, dmg: 12, color: '#38bdf8' },
-          striker:     { name: '스트라이커 강습기', hp: 4.8 + w * 0.8, speed: 4.4 + w * 0.18, radius: 2.05, score: 250, dmg: 18, color: '#fb923c' },
-          cruiser:     { name: '헤비 크루저', hp: 10 + w * 1.5, speed: 3.1 + w * 0.14, radius: 2.7, score: 500, dmg: 26, color: '#c084fc' },
-          boss:        { name: '드레드노트 보스', hp: 26 + w * 3.5, speed: 2.1, radius: 3.8, score: 1500, dmg: 40, color: '#f43f5e' }
+          interceptor: { name: '제트 인터셉터', hp: 2.2 + w * 0.4, speed: 5.5 + w * 0.22, radius: 1.65, score: 120, dmg: 12, color: '#38bdf8', baseLv: 1 },
+          saucer:      { name: '원반 UFO',     hp: 3.1 + w * 0.55, speed: 4.8 + w * 0.2, radius: 1.9, score: 180, dmg: 14, color: '#34d399', baseLv: 1 },
+          orbiter:     { name: '구체 오비터',  hp: 3.9 + w * 0.65, speed: 4.5 + w * 0.18, radius: 1.85, score: 210, dmg: 16, color: '#fbbf24', baseLv: 2 },
+          striker:     { name: '쌍동 강습기',  hp: 5.2 + w * 0.85, speed: 4.2 + w * 0.18, radius: 2.05, score: 260, dmg: 18, color: '#fb923c', baseLv: 2 },
+          corvette:    { name: '쐐기 구축함',  hp: 7.4 + w * 1.15, speed: 3.5 + w * 0.15, radius: 2.35, score: 360, dmg: 22, color: '#60a5fa', baseLv: 3 },
+          cruiser:     { name: '헤비 크루저',  hp: 10.5 + w * 1.5, speed: 3.0 + w * 0.14, radius: 2.7, score: 520, dmg: 26, color: '#c084fc', baseLv: 3 },
+          boss:        { name: '드레드노트 보스', hp: 26 + w * 3.5, speed: 2.1, radius: 3.8, score: 1500, dmg: 40, color: '#f43f5e', baseLv: 5 }
         }[tier];
 
-        const mesh = createSpacecraftModel(tier);
+        const powerLv = tier === 'boss' ? 5 : Math.min(5, spec.baseLv + Math.floor(Math.max(0, w - 1) / 2));
+        const mesh = createSpacecraftModel(tier, powerLv);
         mesh.position.copy(getSpawnPos(32, 46));
         mesh.lookAt(0, 0, 0);
         scene.add(mesh);
 
         enemies.push({
           id: entityUid++,
-          tier, name: spec.name, mesh,
+          tier, powerLv,
+          name: `[LV.${powerLv}] ${spec.name}`, mesh,
           hp: spec.hp, maxHp: spec.hp,
           speed: spec.speed, radius: spec.radius,
-          score: spec.score, dmg: spec.dmg, radarColor: spec.color,
+          score: spec.score + (powerLv - spec.baseLv) * 40, dmg: spec.dmg, radarColor: spec.color,
           phase: Math.random() * Math.PI * 2,
           bankAngle: 0, smokeTimer: 0
         });
       }
 
-      function spawnQuantumCore() {
+      function spawnQuantumCore(inFront = false) {
         if (cores.length >= 2) return;
         const mesh = createQuantumCoreMesh();
-        mesh.position.copy(getSpawnPos(21, 31));
+        if (inFront) {
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+          const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+          const pos = fwd.multiplyScalar(22).addScaledVector(right, (Math.random() - 0.5) * 8);
+          pos.y = Math.max(-4, Math.min(7, pos.y + (Math.random() - 0.5) * 3));
+          mesh.position.copy(pos);
+        } else {
+          mesh.position.copy(getSpawnPos(21, 31));
+        }
         scene.add(mesh);
-        cores.push({ id: entityUid++, mesh, radius: 2.0, life: 17.0, phase: Math.random() * Math.PI * 2 });
+        cores.push({ id: entityUid++, mesh, radius: 2.0, life: 19.0, phase: Math.random() * Math.PI * 2 });
       }
 
       /* ======================================================================
@@ -1747,6 +2004,10 @@
       function openQuizTerminal() {
         state.phase = 'QUIZ';
         state.isFiring = false;
+        state.timeSinceUpgrade = 0;
+        state.coachActive = false;
+        coachBubble.classList.remove('show');
+        coreBeaconLayer.innerHTML = '';
         btnFire.classList.remove('firing');
         SFX.playChime([660, 880, 1320]);
 
@@ -1918,8 +2179,78 @@
         radarCtx.beginPath(); radarCtx.arc(cx, cy, 2.8, 0, Math.PI * 2); radarCtx.fill();
       }
 
+      const COACH_MESSAGES = [
+        { main: '이 황금 아이템을 먹어야 돼!', sub: '반짝이는 양자 코어를 쏴서 무기를 레벨업하세요!' },
+        { main: '지금이야! 레벨업을 해야 돼!', sub: '노란 화살표 방향의 코어를 먼저 맞춰 보세요!' },
+        { main: '적이 점점 강해지고 있어!', sub: '코어 아이템을 먹으면 구구단 강화가 열려요!' },
+        { main: '총알만 쏘지 말고 코어도 먹자!', sub: '황금 코어를 맞추면 더 센 무기로 진화해요!' }
+      ];
+
+      coachBubble.addEventListener('click', () => {
+        if (state.phase !== 'PLAYING') return;
+        if (cores.length === 0) {
+          spawnQuantumCore(true);
+          showBanner('⚡ 앞쪽에 황금 코어 출현!');
+        }
+        SFX.playChime([784, 1046]);
+      });
+
+      function updateCoachHelper(dt) {
+        if (state.phase !== 'PLAYING') {
+          state.coachActive = false;
+          coachBubble.classList.remove('show');
+          coreBeaconLayer.innerHTML = '';
+          return;
+        }
+
+        state.timeSinceUpgrade += dt;
+        if (state.coachBeepCooldown > 0) state.coachBeepCooldown -= dt;
+
+        // 최고 무기 등급이 아니고, 업그레이드가 필요한 시점 판정
+        const behindWave = state.wave > state.weaponLevel;
+        const longIdleUpgrade = state.timeSinceUpgrade > 14 && state.weaponLevel < 5;
+        const lowShieldBoost = state.shield < 60 && state.weaponLevel < 4 && state.timeSinceUpgrade > 8;
+        const coreWaitingLong = cores.length > 0 && state.timeSinceUpgrade > 7 && state.weaponLevel < 5;
+        const needsLevelUp = state.weaponLevel < 5 && (behindWave || longIdleUpgrade || lowShieldBoost || coreWaitingLong);
+
+        if (needsLevelUp) {
+          // 코어가 하나도 없고 계속 쏘기만 하면 눈앞에 우선 스폰
+          if (cores.length === 0 && (state.timeSinceUpgrade > 15 || behindWave)) {
+            spawnQuantumCore(true);
+            state.coreTimer = 11 + Math.random() * 4;
+          }
+
+          if (!state.coachActive) {
+            state.coachActive = true;
+            state.coachRotateTimer = 0;
+            const pick = COACH_MESSAGES[state.coachMsgIdx % COACH_MESSAGES.length];
+            state.coachMsgIdx++;
+            coachMainText.textContent = pick.main;
+            coachSubText.textContent = pick.sub;
+            coachBubble.classList.add('show');
+            if (state.coachBeepCooldown <= 0) {
+              SFX.playChime([659, 880, 1174]);
+              state.coachBeepCooldown = 8.5;
+            }
+          } else {
+            state.coachRotateTimer += dt;
+            if (state.coachRotateTimer > 4.2) {
+              state.coachRotateTimer = 0;
+              const pick = COACH_MESSAGES[state.coachMsgIdx % COACH_MESSAGES.length];
+              state.coachMsgIdx++;
+              coachMainText.textContent = pick.main;
+              coachSubText.textContent = pick.sub;
+            }
+          }
+        } else {
+          state.coachActive = false;
+          coachBubble.classList.remove('show');
+        }
+      }
+
       function updateOffscreenArrows() {
         edgeIndicators.innerHTML = '';
+        coreBeaconLayer.innerHTML = '';
         const W = window.innerWidth, H = window.innerHeight;
         const pad = 28;
         const targets = [
@@ -1931,7 +2262,20 @@
           const p = t.pos.clone().project(camera);
           const inFront = p.z < 1;
           const onScreen = inFront && Math.abs(p.x) < 0.92 && Math.abs(p.y) < 0.92;
-          if (onScreen) return;
+          if (onScreen) {
+            // 화면 안에 코어 아이템이 있고 코칭 중(또는 저레벨)이면 바로 위에 배지 표시
+            if (t.isCore && (state.coachActive || state.weaponLevel < 5)) {
+              const bx = (p.x * 0.5 + 0.5) * W;
+              const by = (-p.y * 0.5 + 0.5) * H;
+              const beacon = document.createElement('div');
+              beacon.className = 'core-beacon';
+              beacon.textContent = state.coachActive ? '👇 이 아이템을 먹어! (LV UP)' : '⚡ LV UP 코어!';
+              beacon.style.left = `${Math.max(76, Math.min(W - 76, bx))}px`;
+              beacon.style.top = `${Math.max(90, Math.min(H - 110, by - 22))}px`;
+              coreBeaconLayer.appendChild(beacon);
+            }
+            return;
+          }
 
           let sx = p.x, sy = p.y;
           if (!inFront) { sx = -sx; sy = -sy; }
@@ -1940,9 +2284,10 @@
           const ey = H / 2 - Math.sin(ang) * (H / 2 - pad);
 
           const arrow = document.createElement('div');
-          arrow.className = 'edge-arrow' + (t.isCore ? ' core' : '');
-          arrow.style.left = `${Math.max(pad, Math.min(W - pad, ex)) - 8}px`;
-          arrow.style.top = `${Math.max(pad, Math.min(H - pad, ey)) - 8}px`;
+          const urgentCls = (t.isCore && state.coachActive) ? ' urgent' : '';
+          arrow.className = 'edge-arrow' + (t.isCore ? ' core' + urgentCls : '');
+          arrow.style.left = `${Math.max(pad, Math.min(W - pad, ex)) - (urgentCls ? 12 : 8)}px`;
+          arrow.style.top = `${Math.max(pad, Math.min(H - pad, ey)) - (urgentCls ? 12 : 8)}px`;
           arrow.style.transform = `rotate(${Math.PI / 2 - ang}rad)`;
           edgeIndicators.appendChild(arrow);
         });
@@ -2053,12 +2398,21 @@
             e.mesh.position.addScaledVector(toP, e.speed * dt);
             e.phase += dt * 2.4;
 
-            // 좌우 기동 및 뱅크 회전
-            const weave = Math.sin(e.phase) * (e.tier === 'interceptor' ? 2.2 : (e.tier === 'striker' ? 1.4 : 0.4));
+            // 좌우 기동 및 뱅크 회전 (함종별 차별화)
+            const weaveAmp = e.tier === 'interceptor' ? 2.4
+              : (e.tier === 'saucer' ? 3.0
+              : (e.tier === 'orbiter' ? 1.8
+              : (e.tier === 'striker' ? 1.4
+              : (e.tier === 'corvette' ? 0.8 : 0.4))));
+            const weave = Math.sin(e.phase) * weaveAmp;
             const sideVec = new THREE.Vector3(-toP.z, 0, toP.x).normalize();
             e.mesh.position.addScaledVector(sideVec, weave * dt);
+            if (e.tier === 'saucer') {
+              e.mesh.position.y += Math.cos(e.phase * 1.4) * dt * 1.1;
+            }
             e.mesh.lookAt(0, 0, 0);
-            e.mesh.rotateZ(Math.cos(e.phase) * (e.tier === 'interceptor' ? 0.42 : 0.2));
+            const bankAmp = e.tier === 'interceptor' ? 0.45 : (e.tier === 'saucer' ? 0.16 : (e.tier === 'orbiter' ? 0.28 : 0.2));
+            e.mesh.rotateZ(Math.cos(e.phase) * bankAmp);
 
             // 엔진 글로우 펄스 & 센서 회전
             const ap = e.mesh.userData.animParts;
@@ -2169,6 +2523,7 @@
           }
 
           drawRadar(nowSec);
+          updateCoachHelper(dt);
           updateOffscreenArrows();
         }
 
@@ -2237,6 +2592,12 @@
         state.coreTimer = 6.5;
         state.bossSpawnedWave = 0;
         state.isFiring = false;
+        state.timeSinceUpgrade = 0;
+        state.coachActive = false;
+        state.coachBeepCooldown = 0;
+        state.coachRotateTimer = 0;
+        coachBubble.classList.remove('show');
+        coreBeaconLayer.innerHTML = '';
 
         syncTurretVisuals(1);
         updateHUD();
@@ -2251,6 +2612,9 @@
       function endGame() {
         state.phase = 'GAMEOVER';
         state.isFiring = false;
+        state.coachActive = false;
+        coachBubble.classList.remove('show');
+        coreBeaconLayer.innerHTML = '';
         btnFire.classList.remove('firing');
         hudLayer.classList.add('hidden');
         smartReticle.classList.add('hidden');
