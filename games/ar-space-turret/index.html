@@ -1903,7 +1903,7 @@
       scene.add(camera); // 1인칭 터렛 포신이 카메라에 붙어 렌더링되도록 씬에 추가
 
       const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, alpha: true, antialias: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.25;
@@ -2598,8 +2598,15 @@
       const q0 = new THREE.Quaternion();
       const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
 
+      let lockedGyroEventType = null;
       function onDeviceOrientation(e) {
         if (e.alpha === null || e.beta === null || e.gamma === null) return;
+        // Android Chrome에서 relative/absolute 두 좌표계가 번갈아 들어와 화면이 튀는 현상 방지
+        if (!lockedGyroEventType) {
+          lockedGyroEventType = e.type || 'deviceorientation';
+        } else if (e.type && e.type !== lockedGyroEventType) {
+          return;
+        }
         state.hasGyro = true;
         const a = THREE.MathUtils.degToRad(e.alpha);
         const b = THREE.MathUtils.degToRad(e.beta);
@@ -4472,8 +4479,14 @@
         if (gyroListenerAttached) return;
         gyroListenerAttached = true;
         window.addEventListener('deviceorientation', onDeviceOrientation, true);
+        // Android Chrome은 deviceorientation과 deviceorientationabsolute가 동시에 들어오면 좌표계가 달라 화면이 심하게 튐!
+        // 따라서 deviceorientation이 전혀 안 들어올 때만 fallback으로 절대 방위 이벤트를 등록.
         if ('ondeviceorientationabsolute' in window) {
-          window.addEventListener('deviceorientationabsolute', onDeviceOrientation, true);
+          setTimeout(() => {
+            if (!state.hasGyro) {
+              window.addEventListener('deviceorientationabsolute', onDeviceOrientation, true);
+            }
+          }, 900);
         }
       }
 
