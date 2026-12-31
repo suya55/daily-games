@@ -6,6 +6,7 @@ GitHub Pages를 통해 별도 설치 없이 바로 플레이할 수 있습니다
 ## 플레이 링크
 
 - **전체 게임 목록 (허브)**: https://suya55.github.io/daily-games/
+- **셈셈 수놀이: 네 왕국의 용사**: https://suya55.github.io/daily-games/games/semsem-heroes/
 - **AR 스페이스 터렛: 구구단 디펜스**: https://suya55.github.io/daily-games/games/ar-space-turret/
 - **붐 폭탄게임 (BOOM!)**: https://suya55.github.io/daily-games/games/boom/
 - **조각 뒤집기 (REVERSI)**: https://suya55.github.io/daily-games/games/reversi/
@@ -22,8 +23,10 @@ daily-games/
     │   └── index.html                # AR 스페이스 터렛: 구구단 디펜스
     ├── boom/
     │   └── index.html                # 붐 폭탄게임 (BOOM!)
-    └── reversi/
-        └── index.html                # 조각 뒤집기 (REVERSI)
+    ├── reversi/
+    │   └── index.html                # 조각 뒤집기 (REVERSI)
+    └── semsem-heroes/
+        └── index.html                # 셈셈 수놀이: 네 왕국의 용사
 ```
 
 ## 새 게임 추가 방법
